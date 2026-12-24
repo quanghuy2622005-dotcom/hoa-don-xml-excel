@@ -57,12 +57,12 @@
 
   /* o: excl, comments, v11, prefixes (InclusiveNamespaces), skip (chữ ký phải bỏ ra khi tính).
    * layout chỉ dùng để tìm nguyên nhân khi phép tính đúng chuẩn đã không khớp:
-   * strip bỏ khoảng trắng dàn trang; eol ghi mọi chỗ xuống dòng theo một kiểu; scope thay khai báo namespace
+   * strip bỏ khoảng trắng dàn trang (keep: trừ thẻ chỉ chứa khoảng trắng); indent dàn trang lại theo một kiểu; eol ghi mọi chỗ xuống dòng theo một kiểu; scope thay khai báo namespace
    * thừa kế; lang làm ngược quy tắc mang xml:lang của thẻ ngoài (.NET mang theo cả khi chuẩn hóa exclusive). */
   function canon(node, o, layout = {}) {
     const out = [];
     const prefixes = new Set(o.prefixes || []);
-    function element(el, scope, shown, apex) {
+    function element(el, scope, shown, apex, depth = 0) {
       scope = declared(el, scope);
       const ns = [], attrs = [];
       const want = new Set();
@@ -99,7 +99,14 @@
       for (const [p, v] of ns) out.push(p ? ' xmlns:' + p : ' xmlns', '="', attrText(v), '"');
       for (const [, , name, v] of attrs) out.push(' ', name, '="', attrText(v), '"');
       out.push('>');
-      for (let c = el.firstChild; c; c = c.nextSibling) visit(c, scope, next);
+      const tidy = layout.indent && el.firstElementChild && !Array.from(el.childNodes).some((c) => (c.nodeType === 3 || c.nodeType === 4) && !blank(c));
+      const line = (n) => layout.indent.eol.replace('\r', TEXT['\r']) + layout.indent.unit.repeat(layout.indent.depth + n);
+      for (let c = el.firstChild; c; c = c.nextSibling) {
+        if (tidy && c.nodeType === 3) continue;
+        if (tidy) out.push(line(depth + 1));
+        visit(c, scope, next, false, depth + 1);
+      }
+      if (tidy) out.push(line(depth));
       out.push('</', el.nodeName, '>');
     }
     function blank(n) {
@@ -107,12 +114,12 @@
       for (let p = n; p && (p.nodeType === 3 || p.nodeType === 4); p = p.nextSibling) if (/[^ \t\r\n]/.test(p.data)) return false;
       return true;
     }
-    function visit(n, scope, shown, apex) {
+    function visit(n, scope, shown, apex, depth) {
       if (n === o.skip) return;
       switch (n.nodeType) {
-        case 1: element(n, scope, shown, apex); break;
+        case 1: element(n, scope, shown, apex, depth); break;
         case 3: case 4: {
-          if (layout.strip && blank(n)) break;
+          if (layout.strip && blank(n) && !(layout.keep && !n.parentNode.firstElementChild)) break;
           const s = layout.eol ? n.data.replace(/\r\n?|\n/g, layout.eol) : n.data;
           out.push(s.replace(/[&<>\r]/g, (c) => TEXT[c]));
           break;
@@ -231,14 +238,25 @@
 
   /* Các cách ghi file khác nhau của cùng một dữ liệu. Khớp một trong số này nghĩa là dữ liệu trong thẻ
    * vẫn như lúc ký, chỉ vỏ ngoài khác. Khi đó không được báo là bị sửa. */
-  function layouts(target) {
-    const bare = [null, new Map(), new Map([['xsi', XSI], ['xsd', XSD]])];
-    // Giữ lại namespace mặc định đang có hiệu lực, chỉ bỏ các tiền tố thừa kế không dùng tới.
+  function layouts(target, size) {
+    const up = [];
+    for (let p = target.parentElement; p; p = p.parentElement) up.unshift(p);
     const now = target.nodeType === 1 ? inherited(target) : new Map();
-    if (now.get('')) bare.push(new Map([['', now.get('')]]), new Map([['', now.get('')], ['xsi', XSI], ['xsd', XSD]]));
-    const out = [];
-    for (const lang of [false, true]) for (const scope of bare) for (const l of [{}, { strip: true }, { eol: '\r\n' }, { eol: '\n' }]) {
+    // Khai báo thừa kế có thể có lúc ký: của riêng các thẻ gần nhất (thẻ ngoài được bọc thêm sau), hoặc bộ xsi, xsd thường gặp.
+    const sets = up.map((_, i) => up.slice(i).reduce((scope, p) => declared(p, scope), new Map()));
+    sets.push(new Map(), new Map([['xsi', XSI], ['xsd', XSD]]));
+    if (now.get('')) sets.push(new Map([['', now.get('')]]), new Map([['', now.get('')], ['xsi', XSI], ['xsd', XSD]]));
+    const seen = new Map([[null, null]]), text = (m) => JSON.stringify([...m].filter(([, v]) => v).sort());
+    for (const m of sets) if (text(m) !== text(now) && !seen.has(text(m))) seen.set(text(m), m);
+    const scopes = [...seen.values()], out = [];
+    const langs = up.some((p) => Array.from(p.attributes).some((a) => a.namespaceURI === XML)) ? [false, true] : [false];
+    for (const lang of langs) for (const scope of scopes) for (const l of [{}, { strip: true }, { strip: true, keep: true }, { eol: '\r\n' }, { eol: '\n' }]) {
       if (lang || scope || l.strip || l.eol) out.push({ ...l, scope, lang });
+    }
+    // Ký lúc file đang dàn trang, sau đó phần mềm bỏ hoặc đổi cách dàn trang. Thử các kiểu dàn trang thường gặp.
+    if (size < 1e6) {
+      const depths = [...new Set([0, -1, -2, 1, 2].map((d) => Math.max(0, up.length + d)))];
+      for (const scope of scopes) for (const unit of ['  ', '\t', '    ']) for (const eol of ['\r\n', '\n']) for (const depth of depths) out.push({ scope, strip: true, keep: true, indent: { unit, eol, depth } });
     }
     return out;
   }
@@ -247,8 +265,9 @@
   }
   /* Thử phép tính đúng chuẩn trước, sau đó mới thử các cách ghi khác. test nhận dữ liệu, trả true nếu khớp. */
   async function compare(target, o, test) {
-    if (await test(canon(target, o))) return { state: 'khop' };
-    for (const l of layouts(target)) {
+    const exact = canon(target, o);
+    if (await test(exact)) return { state: 'khop' };
+    for (const l of layouts(target, exact.length)) {
       let data;
       try { data = canon(target, o, l); } catch (e) { continue; } // bỏ khai báo đang được dùng
       if (await test(data)) return { state: 'khong', layout: true, why: 'Dữ liệu trong thẻ vẫn như lúc ký, chỉ khác ' + layoutText(l) + '. File có thể đã được phần mềm lưu lại' };
@@ -282,7 +301,7 @@
     try { id = decodeURIComponent(id); } catch (e) { /* giữ nguyên */ }
     const target = uri ? findId(id, sig, scope) : sig.ownerDocument;
     if (!target) unsure('Không tìm thấy phần được ký "' + id.slice(0, 40) + '" trong file');
-    const r = { target, name: targetName(target, dl), hash };
+    const r = { target, name: targetName(target, dl), hash, has: (n) => target.contains(n) };
     if (!hash) unsure('Thuật toán băm chưa hỗ trợ: ' + short(algorithm(kid(ref, 'DigestMethod'))));
     const expected = base64((kid(ref, 'DigestValue') || { textContent: '' }).textContent);
     if (!expected || expected.length !== SIZE[hash]) unsure('Mã băm ghi trong chữ ký không đúng định dạng');
@@ -296,13 +315,15 @@
     // Tham chiếu trong cùng file luôn bỏ ghi chú XML, theo mục 4.4.3.3 của chuẩn XMLDSig.
     o = { ...(o || {}), comments: false, skip };
     Object.assign(r, await compare(target, o, async (data) => same(new Uint8Array(await crypto.subtle.digest(hash, data)), expected)));
+    // Chữ ký bỏ chính nó ra khi tính, nên phần nằm trong nó không được phủ, trừ khi được trỏ tới riêng.
+    r.has = (n) => target.contains(n) && !(skip && target.contains(skip) && skip.contains(n));
     r.covers = target.contains(dl) && !(skip && skip.contains(dl));
     if (r.state === 'sai' && target !== dl) {
       // Ký cả file rồi mới thêm mã cơ quan thuế, chữ ký khác hoặc bọc vào thông điệp thì mã băm chắc chắn đổi, dù không ai sửa hóa đơn.
       const later = Array.from(target.getElementsByTagNameNS('*', 'Signature')).some((s) => s !== sig && !sig.contains(s) && !s.contains(target))
-        || (target.localName !== 'MCCQT' && target.getElementsByTagNameNS('*', 'MCCQT').length)
+        || ['MCCQT', 'DLQRCode'].some((n) => target.localName !== n && target.getElementsByTagNameNS('*', n).length)
         || (target.nodeType === 9 && target.documentElement !== scope);
-      if (later) unsure('Chữ ký bao cả file, mà mã cơ quan thuế, chữ ký khác hoặc thẻ bọc ngoài có thể được thêm vào sau, nên không kết luận được');
+      if (later) unsure('Chữ ký bao cả file, mà mã cơ quan thuế, mã QR, chữ ký khác hoặc thẻ bọc ngoài có thể được thêm vào sau, nên không kết luận được');
     }
     return r;
   }
@@ -356,17 +377,19 @@
     }
     return 'CCKSKhac';
   }
-  function signingTime(sig) {
-    const el = Array.from(sig.getElementsByTagNameNS('*', 'SigningTime')).find((e) => !e.firstElementChild);
+  /* Ưu tiên thời điểm nằm trong phần được ký. Thẻ nằm ngoài thì ai cũng thêm hoặc sửa được. */
+  function signingTime(sig, inside) {
+    const all = Array.from(sig.getElementsByTagNameNS('*', 'SigningTime')).filter((e) => !e.firstElementChild);
+    const el = all.find(inside) || all[0];
     const raw = el ? el.textContent.trim() : '';
     const m = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?(Z|[+-]\d\d:\d\d)?$/.exec(raw);
     // Quy định Việt Nam ghi giờ địa phương, không kèm múi giờ.
     const at = m ? Date.parse(m[1] + (m[2] || '+07:00')) : NaN;
-    return raw ? { raw: raw.slice(0, 40), at: Number.isNaN(at) ? null : at } : null;
+    return raw ? { raw: raw.slice(0, 40), at: Number.isNaN(at) ? null : at, signed: inside(el) } : null;
   }
 
-  async function one(sig, scope, dl) {
-    const res = { role: role(sig, scope), state: 'khong', why: [], notes: [], cert: null, time: signingTime(sig), covers: false };
+  async function one(sig, scope, dl, shown) {
+    const res = { role: role(sig, scope), state: 'khong', why: [], notes: [], cert: null, time: signingTime(sig, () => false), covers: false, shown: [] };
     res.who = ROLE[res.role];
     try {
       const info = kid(sig, 'SignedInfo');
@@ -391,6 +414,8 @@
         catch (e) { if (!(e instanceof Unsure)) throw e; got.push({ state: 'khong', why: e.message }); }
       }
       res.covers = got.some((r) => r.covers && r.state === 'khop');
+      const intact = [main, ...got].every((r) => r.state !== 'sai') ? got.filter((r) => r.state === 'khop' || r.layout) : [];
+      res.time = signingTime(sig, (e) => intact.some((r) => r.has(e)));
       const wrong = got.filter((r) => r.state === 'sai');
       if (wrong.length) {
         res.state = 'sai';
@@ -401,9 +426,13 @@
         res.why.push('Phần chữ ký trong file không khớp với khóa trong chứng thư kèm theo');
       } else {
         const doubts = [main, ...got].filter((r) => r.state === 'khong').map((r) => r.why);
-        if (!doubts.length && !res.covers) doubts.push('Chữ ký này không phủ phần dữ liệu hóa đơn');
+        // Phần được ký có thể là bản khác nằm chỗ khác trong file: không được nói gì về dữ liệu đang hiện.
+        if (!res.covers && got.every((r) => !r.covers && r.target)) doubts.splice(0, doubts.length, 'Chữ ký này không phủ phần dữ liệu hóa đơn');
         res.why.push(...new Set(doubts));
-        if (!doubts.length) res.state = 'khop';
+        if (!doubts.length) {
+          res.state = 'khop';
+          res.shown = shown.filter((n) => got.some((r) => r.has(n)));
+        }
       }
       if (main.cert) {
         const box = Array.from(sig.getElementsByTagNameNS('*', 'CertDigest'))[0];
@@ -416,7 +445,7 @@
       res.state = 'khong';
       res.why = [e instanceof Unsure ? e.message : 'Có lỗi khi kiểm chữ ký: ' + e.message];
     }
-    if (res.cert && res.time && res.time.at != null) {
+    if (res.cert && res.time && res.time.signed && res.time.at != null) {
       const day = 86400000; // nới một ngày vì có phần mềm ghi lệch múi giờ
       res.inTerm = res.time.at >= res.cert.from - day && res.time.at <= res.cert.to + day;
     }
@@ -428,21 +457,29 @@
     const t = (tax || '').replace(/[\s-]/g, '');
     if (!cert || !cert.tax.length || !t) return 'thieu';
     if (cert.tax.includes(t)) return 'giong';
-    return t.length !== 12 && cert.tax.some((c) => c.length !== 12 && c.slice(0, 10) === t.slice(0, 10)) ? 'nhanh' : 'khac';
+    // Số định danh cá nhân 12 số và mã số thuế 10 số là hai loại số, khác nhau không nói lên điều gì.
+    const like = cert.tax.filter((c) => (c.length === 12) === (t.length === 12));
+    if (!like.length) return 'thieu';
+    return t.length !== 12 && like.some((c) => c.slice(0, 10) === t.slice(0, 10)) ? 'nhanh' : 'khac';
   }
 
-  /* dl: thẻ DLHDon đang được hiện. Trả về kết luận chung và từng chữ ký của hóa đơn đó. */
+  /* dl: thẻ DLHDon đang được hiện. Trả về kết luận chung và từng chữ ký của hóa đơn đó.
+   * code, receipts: mã cơ quan thuế và phần biên lai nằm ngoài DLHDon có được chữ ký nào phủ không. */
   async function check(dl) {
     const doc = dl.ownerDocument, parent = dl.parentElement;
     const scope = parent && parent.localName === 'HDon' ? parent
       : doc.getElementsByTagNameNS('*', 'DLHDon').length === 1 ? doc.documentElement : parent || dl;
     const list = Array.from(scope.getElementsByTagNameNS(DS, 'Signature'));
     const signatures = [];
-    for (const s of list) signatures.push(await one(s, scope, dl));
+    // Phải lấy đúng thẻ mà trang đang hiện, như trong readInvoice.
+    const outer = parent && parent.localName === 'HDon' ? parent : dl;
+    const code = kids(outer, 'MCCQT')[0] || outer.getElementsByTagNameNS('*', 'MCCQT')[0];
+    const slips = [...kids(outer, 'DLBLai'), ...kids(outer, 'TTTToan')];
+    for (const s of list) signatures.push(await one(s, scope, dl, [code, ...slips].filter(Boolean)));
     const seller = signatures.filter((s) => s.role === 'NBan');
-    const decisive = seller.length ? seller : signatures;
-    const state = signatures.some((s) => s.state === 'sai') ? 'sai' : decisive.length && decisive.every((s) => s.state === 'khop') ? 'khop' : 'khong';
-    return { state, signatures, seller: seller.length > 0 };
+    const state = signatures.some((s) => s.state === 'sai') ? 'sai' : seller.length && seller.every((s) => s.state === 'khop') ? 'khop' : 'khong';
+    return { state, signatures, seller: seller.length > 0, code: !!code && signatures.some((s) => s.role === 'CQT' && s.shown.includes(code)),
+      receipts: slips.every((n) => seller.some((s) => s.shown.includes(n))) };
   }
 
   root.HoaDonKy = { check, compareTax, canon, certificate };

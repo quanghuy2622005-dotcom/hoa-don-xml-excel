@@ -76,9 +76,11 @@
         giong: ', trùng mã số thuế ' + side + '.', nhanh: ', cùng mã gốc nhưng khác mã chi nhánh với ' + side + '.',
         khac: ', KHÁC mã số thuế ' + side + '. Có thể do ủy nhiệm lập hóa đơn, cần hỏi lại.', thieu: '. Không so được với mã số thuế ' + side + '.',
       }[HoaDonKy.compareTax(c, own)].replace(/^\. /, c.tax.length ? '. ' : ', nên chưa đối chiếu. ')));
-      const when = s.time && s.time.at != null ? ' Thời điểm ký ghi trong file: ' + vnDay(s.time.at) + (s.inTerm ? ', trong thời hạn.' : ', NGOÀI thời hạn.') : ' Không rõ thời điểm ký.';
+      const when = !s.time || s.time.at == null ? ' Không rõ thời điểm ký.' : ' Thời điểm ký ghi trong file: ' + vnDay(s.time.at)
+        + (!s.time.signed ? ', nhưng mục này không được chữ ký bảo vệ nên không chắc đúng.' : s.inTerm ? ', trong thời hạn.' : ', NGOÀI thời hạn.');
       lines.push('Thời hạn chứng thư: ' + vnDay(c.from) + ' đến ' + vnDay(c.to) + '.' + when);
     }
+    if (c && s.role === 'CQT') lines.push('Công cụ chưa xác nhận được chứng thư này đúng là của cơ quan thuế.');
     for (const n of s.notes) lines.push(n + '.');
     for (const l of lines) box.append(node('p', l));
     return box;
@@ -89,9 +91,9 @@
       el.replaceChildren(node('h3', 'Đối chiếu chữ ký số (thử nghiệm)'));
       if (!r.seller) el.append(signer({ who: 'Người bán', role: 'NBan', state: 'khong', why: ['Không thấy chữ ký số của người bán trong file'], notes: [] }, i));
       for (const s of r.signatures) el.append(signer(s, i));
-      if (r.state === 'sai') el.append(node('p', 'File đã thay đổi sau khi ký, hoặc phần mềm xuất file ghi khác bản lúc ký. Phần này chưa được thử với hóa đơn thật nên cũng có thể báo nhầm. Hãy xin lại file gốc và tra hóa đơn tại hoadondientu.gdt.gov.vn trước khi kết luận.', 'advice'));
-      const outside = i.code && !r.signatures.some((s) => s.role === 'CQT' && s.state === 'khop') ? ' Mã cơ quan thuế chưa được kiểm.' : '';
-      if (r.signatures.length) el.append(node('p', 'Chỉ so nội dung file với chữ ký kèm theo.' + outside + ' Chưa kiểm chứng thư là thật hay giả, đã bị thu hồi hay chưa, cũng không tra trạng thái hóa đơn trên hệ thống thuế.', 'limit'));
+      if (r.state === 'sai') el.append(node('p', 'File đã thay đổi sau khi ký, hoặc phần mềm xuất file ghi khác bản lúc ký. Kết quả này chưa có nghĩa là người bán làm sai: chỉ đổi khoảng trắng giữa các thẻ cũng gây ra, và phần này chưa được thử với hóa đơn thật. Hãy xin lại file gốc và tra hóa đơn tại hoadondientu.gdt.gov.vn trước khi kết luận.', 'advice'));
+      const outside = (i.code && !r.code ? ' Mã cơ quan thuế chưa được kiểm.' : '') + (r.receipts === false ? ' Phần biên lai nằm ngoài dữ liệu được ký.' : '');
+      if (r.signatures.length) el.append(node('p', 'Chỉ so nội dung file với chữ ký kèm theo, khớp chưa có nghĩa là hóa đơn thật.' + outside + ' Chưa kiểm chứng thư là thật hay giả, đã bị thu hồi hay chưa, cũng không tra trạng thái hóa đơn trên hệ thống thuế.', 'limit'));
     };
     if (i.proof) fill(i.proof);
     else { el.append(node('p', 'Đang đối chiếu chữ ký số…')); verify(i).then(fill); }
@@ -173,17 +175,19 @@
   /* Đối chiếu cả lô ở nền, đếm kết quả và đánh dấu hóa đơn không khớp trong danh sách. */
   async function verifyAll(list) {
     const count = { khop: 0, sai: 0, khong: 0 };
+    let other = 0;
     for (let n = 0; n < list.length; n++) {
       const r = await verify(list[n]);
       if (list !== invoices) return; // người dùng đã mở lô khác
       count[r.state]++;
+      if (r.state === 'khop' && r.signatures.some((s) => s.role === 'NBan' && HoaDonKy.compareTax(s.cert, list[n].sellerTax) === 'khac')) other++;
       if (r.state === 'sai') {
         const o = $('list').options[n];
         o.textContent = o.textContent.replace(' · ', ' · KHÔNG khớp chữ ký · ');
       }
       if (n % 25 === 24) await pause();
     }
-    $('proof').textContent = 'Đối chiếu chữ ký số (thử nghiệm): ' + count.khop + ' khớp · ' + count.sai + ' KHÔNG khớp · ' + count.khong + ' không kiểm được.';
+    $('proof').textContent = 'Đối chiếu chữ ký số (thử nghiệm): ' + count.khop + ' khớp' + (other ? ' (' + other + ' có chứng thư ghi mã số thuế khác người bán)' : '') + ' · ' + count.sai + ' KHÔNG khớp · ' + count.khong + ' không kiểm được. Khớp chưa có nghĩa là hóa đơn thật.';
     $('proof').classList.toggle('bad', count.sai > 0);
     $('proof').hidden = false;
   }
