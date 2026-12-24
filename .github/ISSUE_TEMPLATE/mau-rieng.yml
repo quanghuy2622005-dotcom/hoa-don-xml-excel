@@ -1,0 +1,39 @@
+name: Yêu cầu mẫu Excel riêng
+description: Hỏi làm bản xuất Excel đúng mẫu sổ của bạn
+title: "[Mẫu riêng] "
+labels: ["mau-rieng"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Nội dung này công khai.** Đừng ghi số điện thoại, tên khách hàng, mã số thuế thật hay đính kèm hóa đơn thật.
+  - type: textarea
+    id: cot
+    attributes:
+      label: Các cột cần có, theo đúng thứ tự
+      placeholder: "STT, Ngày hóa đơn, Số hóa đơn, Tên người bán, MST, Tiền hàng, Thuế suất, Tiền thuế, Ghi chú"
+    validations:
+      required: true
+  - type: dropdown
+    id: dong
+    attributes:
+      label: Mỗi dòng trong bảng là
+      options:
+        - Một hóa đơn
+        - Một mức thuế suất của hóa đơn
+        - Một mặt hàng
+        - Chưa rõ, cần tư vấn
+    validations:
+      required: true
+  - type: textarea
+    id: khac
+    attributes:
+      label: Yêu cầu khác
+      description: Dòng tổng, tiêu đề, cách xử lý hóa đơn điều chỉnh, phần mềm sẽ nhập vào...
+  - type: checkboxes
+    id: xacnhan
+    attributes:
+      label: Xác nhận
+      options:
+        - label: Tôi không đính kèm hóa đơn hay thông tin thật của khách hàng
+          required: true

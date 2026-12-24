@@ -4,7 +4,9 @@
 
 ![Kết quả với bốn hóa đơn mẫu](docs/minh-hoa.png)
 
-**[Tải bản mới nhất](https://github.com/quanghuy2622005-dotcom/hoa-don-xml-excel/releases/latest/download/gop-hoa-don-xml.html)** (một file HTML), mở bằng Chrome hoặc Edge, chọn các file XML, ZIP hoặc cả thư mục, rồi bấm **Tải file Excel**. Không cần cài đặt, dùng được khi ngắt mạng. Thư mục `mau-thu/` có bốn hóa đơn giả để thử.
+**[Dùng ngay trên web](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/)** hoặc **[tải bản mới nhất](https://github.com/quanghuy2622005-dotcom/hoa-don-xml-excel/releases/latest/download/gop-hoa-don-xml.html)** (một file HTML) rồi mở bằng Chrome hoặc Edge, chọn các file XML, ZIP hoặc cả thư mục, rồi bấm **Tải file Excel**. Không cần cài đặt, dùng được khi ngắt mạng. Thư mục `mau-thu/` có bốn hóa đơn giả để thử.
+
+Xem thêm: [hướng dẫn và ý nghĩa từng cảnh báo](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/huong-dan.html).
 
 ## Có gì trong file Excel
 | Trang | Nội dung |
@@ -31,6 +33,9 @@
 
 ## Quyền riêng tư
 Hóa đơn được đọc trong trình duyệt. Trang đặt Content-Security-Policy chặn mọi kết nối mạng do mã của trang tạo ra, và có kiểm thử cho việc này.
+
+## Cần Excel đúng mẫu sổ của bạn?
+Công cụ này miễn phí và sẽ không giới hạn số hóa đơn. Nếu bạn cần file Excel đúng cột, đúng thứ tự như sổ đang dùng, xem [mẫu trình diễn và cách đặt](MAU-RIENG.md).
 
 ## Báo lỗi và góp ý
 Mở Issue và mô tả lỗi. **Đừng đính kèm hóa đơn thật**, hãy thay tên, mã số thuế và số tiền trước.

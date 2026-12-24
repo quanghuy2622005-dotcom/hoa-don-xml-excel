@@ -9,4 +9,5 @@ for (const [mark, text] of [['/*STYLE*/', src('style.css')], ['/*CORE*/', js('co
 }
 mkdirSync(new URL('dist/', import.meta.url), { recursive: true });
 writeFileSync(new URL('dist/index.html', import.meta.url), html);
+writeFileSync(new URL('docs/index.html', import.meta.url), html); // bản chạy trên GitHub Pages
 console.log('dist/index.html', Buffer.byteLength(html), 'byte');

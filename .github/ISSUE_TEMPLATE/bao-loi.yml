@@ -1,0 +1,20 @@
+name: Báo lỗi
+description: Công cụ đọc sai, báo nhầm hoặc không mở được file
+title: "[Lỗi] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Nội dung này công khai.** Đừng đính kèm hóa đơn thật. Nếu cần gửi đoạn XML, hãy thay tên, mã số thuế và số tiền trước.
+  - type: textarea
+    id: mota
+    attributes:
+      label: Bạn làm gì, thấy gì, và kết quả đúng phải là gì
+    validations:
+      required: true
+  - type: input
+    id: ncc
+    attributes:
+      label: Phần mềm phát hành hóa đơn (nếu biết)
+      placeholder: "Ví dụ: MISA, Viettel, VNPT"
