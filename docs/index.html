@@ -15,6 +15,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",sy
 main{max-width:1120px;margin:0 auto;padding:40px 20px 64px}
 h1{font-size:clamp(1.6rem,4vw,2.2rem);line-height:1.2;margin:0 0 8px}
 h2{font-size:1.25rem;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:8px 24px;margin:-16px 0 28px;font-weight:600;font-size:.94rem}
 header p{margin:0 0 24px;color:var(--soft);max-width:65ch}
 #zone{background:var(--card);border:2px dashed var(--line);border-radius:12px;padding:32px 20px;text-align:center}
 #zone.over{border-color:var(--main)}
@@ -56,6 +57,11 @@ a{color:var(--main)}
 </head>
 <body>
 <main>
+  <nav aria-label="Công cụ liên quan">
+    <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/xem-hoa-don.html">Xem và in hóa đơn</a>
+    <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/doi-chieu-so.html">Đối chiếu với sổ kế toán</a>
+    <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/huong-dan.html">Hướng dẫn</a>
+  </nav>
   <header>
     <h1>Gộp hóa đơn điện tử XML thành Excel</h1>
     <p>Chọn file XML hoặc ZIP. Công cụ gộp thành một bảng kê .xlsx và chỉ ra hóa đơn cần xem lại.</p>
@@ -66,7 +72,7 @@ a{color:var(--main)}
     <div class="actions">
       <button type="button" id="btnFile" class="primary">Chọn file XML, ZIP</button>
       <button type="button" id="btnDir">Chọn cả thư mục</button>
-      <button type="button" id="btnDemo">Thử với hóa đơn giả</button>
+      <button type="button" id="btnDemo">Thử với hóa đơn mẫu</button>
     </div>
     <input id="pick" type="file" multiple accept=".xml,.zip" hidden>
     <input id="pickDir" type="file" webkitdirectory hidden>
@@ -88,6 +94,7 @@ a{color:var(--main)}
       <ul id="notes"></ul>
       <p id="noteMore" class="quiet" hidden></p>
     </details>
+    <p class="quiet">Việc tiếp theo: <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/doi-chieu-so.html">đối chiếu với sổ kế toán</a> để tìm hóa đơn chưa vào sổ, hoặc <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/xem-hoa-don.html">xem và in từng hóa đơn</a>. Ở trang đó bạn chọn lại các file XML này.</p>
     <div id="tableBox">
       <div class="scroll" tabindex="0" role="region" aria-label="Danh sách hóa đơn">
         <table>
@@ -110,7 +117,6 @@ a{color:var(--main)}
     <p><strong>Công cụ không xác thực chữ ký số và không tra trạng thái hóa đơn trên hệ thống của cơ quan thuế.</strong> Hãy tra cứu tại hoadondientu.gdt.gov.vn trước khi kê khai. Hóa đơn không bị cảnh báo vẫn có thể không hợp lệ.</p>
     <p><a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/xem-hoa-don.html">Xem và in hóa đơn XML</a> · <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/huong-dan.html">Hướng dẫn và ý nghĩa từng cảnh báo</a> · <a href="https://github.com/quanghuy2622005-dotcom/hoa-don-xml-excel">Mã nguồn, báo lỗi</a></p>
   </section>
-  <p><a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/doi-chieu-so.html">Đối chiếu với sổ kế toán</a></p>
 </main>
 <script>/* Lõi xử lý: đọc ZIP, đọc XML hóa đơn điện tử, kiểm tra, ghi XLSX.
  * Không phụ thuộc thư viện ngoài, không gọi mạng. */

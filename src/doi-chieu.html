@@ -20,8 +20,8 @@
     <h1>Đối chiếu hóa đơn với sổ kế toán</h1>
     <p>Tìm hóa đơn lệch tiền hoặc thiếu ở một bên. Tệp được đọc ngay trên máy bạn.</p>
   </header>
-  <div class="mode"><button type="button" id="demo">Thử với dữ liệu giả</button><label for="mode">Loại hóa đơn</label>
-    <select id="mode"><option value="seller">Mua vào · So MST người bán</option><option value="buyer">Bán ra · So MST người mua</option></select>
+  <div class="mode"><button type="button" id="demo">Thử với dữ liệu mẫu</button><label for="mode">Loại hóa đơn</label>
+    <select id="mode"><option value="seller">Mua vào (so MST người bán)</option><option value="buyer">Bán ra (so MST người mua)</option></select>
   </div>
   <p id="demoNote" hidden><strong>Đang dùng dữ liệu giả.</strong> 5 hóa đơn và 6 dòng sổ, có một hóa đơn lệch thuế, một dòng thiếu MST, một số hóa đơn ghi sai và một dòng cộng. Khi bạn chọn tệp của mình, dữ liệu giả ở cả hai bên sẽ bị xóa.</p>
   <div class="inputs">
@@ -46,7 +46,8 @@
     <p id="status" role="status">Chọn dữ liệu ở cả hai bên rồi kiểm tra các cột được gợi ý.</p>
   </div>
   <section id="results" hidden>
-    <h2>Kết quả đối chiếu</h2>
+    <h2 tabindex="-1">Kết quả đối chiếu</h2>
+    <p id="caution" class="bad" hidden></p>
     <p id="audit"></p>
     <div id="groups" aria-label="Lọc kết quả"></div>
     <p id="note"></p>

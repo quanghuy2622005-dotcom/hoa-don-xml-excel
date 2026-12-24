@@ -99,7 +99,7 @@
     if (formulas) notes.push(formulas + ' ô công thức. Chỉ dùng kết quả lưu sẵn, hãy tính lại và lưu sổ trước khi so.');
     if (missing) notes.push(missing + ' công thức chưa có giá trị lưu sẵn.');
     if (errors) notes.push(errors + ' ô lỗi hoặc thiếu kết quả.');
-    if (merges.length) notes.push('Có ô gộp. Chỉ dùng chung thông tin nhận dạng theo chiều dọc, không nhân tiền.');
+    if (merges.length) notes.push('Sổ có ô gộp. Tiền trong ô gộp chỉ tính một lần.');
     return { list, notes };
   }
 
@@ -189,7 +189,7 @@
           }
         } else field += ch;
       }
-      return { list, notes: [enc.toUpperCase() + ' · Số dòng CSV tính theo bản ghi, kể cả khi một ô chứa xuống dòng.'] };
+      return { list, notes: [] };
     }
     return [{ name: 'CSV', delim, load }];
   }

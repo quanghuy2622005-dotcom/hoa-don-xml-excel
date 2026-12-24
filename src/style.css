@@ -6,6 +6,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",sy
 main{max-width:1120px;margin:0 auto;padding:40px 20px 64px}
 h1{font-size:clamp(1.6rem,4vw,2.2rem);line-height:1.2;margin:0 0 8px}
 h2{font-size:1.25rem;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:8px 24px;margin:-16px 0 28px;font-weight:600;font-size:.94rem}
 header p{margin:0 0 24px;color:var(--soft);max-width:65ch}
 #zone{background:var(--card);border:2px dashed var(--line);border-radius:12px;padding:32px 20px;text-align:center}
 #zone.over{border-color:var(--main)}

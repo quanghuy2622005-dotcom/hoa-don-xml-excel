@@ -242,6 +242,32 @@ await test('DC25 tên cột thường gặp', async () => {
     assert.deepEqual(got, want, head);
   }
 });
+await test('DC26 cột thuế của mẫu bảng kê, dòng đánh số cột, cảnh báo cột chưa so', async () => {
+  const head = 'Ký hiệu;Số hóa đơn;Ngày;Mã số thuế;Giá trị HHDV mua vào chưa có thuế;Thuế GTGT đủ điều kiện khấu trừ thuế';
+  const list = so(['[1];[2];[3];[4];[5];[6]', `C26TAA;1;01/12/2026;${A};1.000.000;90.000`], head);
+  assert.deepEqual(await run(X({}), list), { diff: 1, none: 1 });
+  assert.ok(await page.locator('#caution').isHidden());
+  assert.deepEqual(await run(X({}), list, { set: { tax: '' } }), { ok: 1, none: 1 });
+  assert.match(await page.locator('#caution').innerText(), /Mới so tiền chưa thuế\. Còn tiền thuế, tổng thanh toán chưa được so/);
+});
+await test('DC27 sổ 1331 tự chọn phát sinh Nợ, mục khác tiền lên trước, báo số chứng từ nội bộ', async () => {
+  const head = 'SỔ CHI TIẾT TÀI KHOẢN 1331;;;;\nNgày hạch toán;Số chứng từ;Diễn giải;Phát sinh Nợ;Phát sinh Có';
+  const list = X({}, { no: 2 }, { no: 3 }), line = (no, v) => `01/12/2026;${no};Thuế GTGT;${v};0`;
+  assert.deepEqual(await run(list, so([line(1, '100.000'), line(2, '100.000'), line(3, '90.000')], head)), { unsure: 3 });
+  assert.equal((await rows('unsure'))[0]['Dòng sổ'], '5');
+  assert.deepEqual(await run(list, so([line('MH01', '100.000'), line('MH02', '100.000'), line('MH03', '90.000')], head)), { left: 3, unsure: 3 });
+  assert.match(await page.locator('#caution').innerText(), /số chứng từ nội bộ \(ví dụ MH01\)/);
+});
+await test('DC28 báo khi chọn nhầm mua vào, bán ra; kết quả nhận tiêu điểm', async () => {
+  const out = X({ sell: A, buy: B }, { no: 2, sell: A, buy: C }), list = so([good]);
+  await run(out, list);
+  assert.match(await page.locator('#caution').innerText(), /Cả 2 hóa đơn có vẻ là bán ra/);
+  await run(out, list, { mode: 'buyer' }); assert.ok(await page.locator('#caution').isHidden());
+  await run([...X({}), F('ban.xml', xml({ no: 5, sell: B, buy: C }))], list);
+  assert.match(await page.locator('#caution').innerText(), /Có 1 hóa đơn có vẻ là bán ra/);
+  await run(X({ buy: '' }, { no: 2, buy: '' }), list); assert.ok(await page.locator('#caution').isHidden());
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Kết quả đối chiếu');
+});
 if (big && existsSync(join(big, 'mong-doi.json'))) {
   const want = JSON.parse(readFileSync(join(big, 'mong-doi.json'), 'utf8'));
   await test('DC20 ngày hệ 1904, chữ nhiều kiểu, ô gộp, dòng ẩn, công thức chưa tính, ô lỗi', async () => {

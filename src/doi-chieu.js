@@ -38,13 +38,27 @@
       else if (/^(tien te|loai tien|don vi tien|dvtte|currency)/.test(s)) key = 'currency';
       else if (/^(trang thai|tinh trang|loai hoa don)/.test(s)) key = 'status';
       else if (/chua (co )?thue|truoc thue|^tien hang|^doanh so|^net$/.test(s)) key = 'net';
-      else if (/tien thue|^thue( gtgt)?$|^vat$|^tax$/.test(s) && !s.includes('suat')) key = 'tax';
+      else if ((/tien thue|^thue$|^vat$|^tax$/.test(s) || (/^thue (gtgt|vat|gia tri gia tang)( |$)/.test(s) && !/khong|nhap khau/.test(s) && !text(cells[i]).includes('%'))) && !s.includes('suat')) key = 'tax';
       else if (/thanh toan|tong cong|sau thue|^tong( tien)?$|^total$/.test(s) && !/hinh thuc|phuong thuc|da thanh toan|con (phai|lai)/.test(s)) key = 'total';
       // "Số hóa đơn" và "Ngày hóa đơn" thắng "Số chứng từ" và "Ngày ghi sổ" dù đứng sau.
       const exact = (key === 'no' && !/ct|chung tu/.test(s)) || (key === 'date' && /lap|hoa don|hd/.test(s));
       if (key && (found[key] == null || (exact && !strong[key]))) { found[key] = i; strong[key] = exact; }
     });
     return found;
+  }
+  // Sổ chi tiết 1331 hoặc 3331 ghi tiền thuế ở cột phát sinh Nợ hoặc Có, không có cột tên "Tiền thuế".
+  function guessLedger(rows, header) {
+    const at = rows.indexOf(header), above = rows[at - 1]?.cells, g = guess(header.cells, above);
+    if (moneyKeys.some((k) => g[k] != null)) return g;
+    const buyer = $('mode').value === 'buyer', account = buyer ? /(^| )3331\d*( |$)/ : /(^| )133\d?( |$)/;
+    if (!rows.slice(0, at).some((r) => r.cells.some((c) => account.test(fold(text(c)))))) return g;
+    const side = buyer ? 'co' : 'no';
+    const k = header.cells.findIndex((c, i) => {
+      const s = fold(text(c));
+      return new RegExp('^(so )?(phat sinh|ps) ' + side + '$').test(s) || (s === side && fold(text(above?.[i])).includes('phat sinh'));
+    });
+    if (k >= 0) g.tax = k;
+    return g;
   }
   function guessHeader(rows) { return bestHeader(rows).n; }
   function bestHeader(rows) {
@@ -112,6 +126,8 @@
   function table(container, headers, rows, classes = [], preview = false) {
     const wrap = element('div', null, preview ? 'scroll preview' : 'scroll');
     wrap.tabIndex = 0;
+    wrap.setAttribute('role', 'region');
+    wrap.setAttribute('aria-label', preview ? 'Xem trước dữ liệu' : 'Danh sách trong nhóm đang chọn');
     const t = element('table'), tr = t.createTHead().insertRow(), body = t.createTBody();
     headers.forEach((label, k) => tr.append(element('th', label, classes[k])));
     for (const data of rows) {
@@ -137,7 +153,7 @@
     const above = s.rows[s.rows.indexOf(header) - 1]?.cells;
     const labels = Array.from({ length: width }, (_, k) => H.col(k) + ' · ' + (title(header.cells, above, k) || 'Không tên'));
     const options = [['', 'Không chọn'], ...labels.map((v, k) => [k, v])];
-    const g = guess(header.cells, above);
+    const g = guessLedger(s.rows, header);
     s.fields = {};
     for (const [k, title] of Object.entries(names)) {
       const label = k === 'mst' ? ($('mode').value === 'buyer' ? 'MST người mua' : 'MST người bán') : title;
@@ -194,8 +210,8 @@
         if (ticket !== s.revision) return;
         s.xml = r.originals;
         s.ready = !!s.xml.length;
-        message(s, s.xml.length + ' hóa đơn, gồm ' + r.duplicates.length + ' bản trùng. ' + r.errors.length +
-          ' mục không đọc được. Bỏ qua ' + r.ignored + ' tệp phụ.', !!r.errors.length || !s.ready);
+        message(s, s.xml.length + ' hóa đơn' + (r.duplicates.length ? ', gồm ' + r.duplicates.length + ' bản trùng' : '') + '.'
+          + (r.errors.length ? ' ' + r.errors.length + ' mục không đọc được.' : '') + (r.ignored ? ' Bỏ qua ' + r.ignored + ' tệp không phải hóa đơn.' : ''), !!r.errors.length || !s.ready);
         if (r.errors.length) {
           const d = element('details');
           d.append(element('summary', 'Các mục không đọc được'));
@@ -237,12 +253,22 @@
     };
     s.setup.addEventListener('change', reset);
   }
+  // Thả tệp trượt ra ngoài ô thì trình duyệt bật một thẻ trống, tệp không được nhận.
+  addEventListener('dragover', (e) => { if (e.target.type !== 'file') e.preventDefault(); });
+  addEventListener('drop', (e) => {
+    if (e.target.type === 'file') return;
+    e.preventDefault();
+    const s = [left, right].find((x) => x.box.contains(e.target));
+    if (!s || !e.dataTransfer?.files.length) return;
+    s.input.files = e.dataTransfer.files;
+    s.input.dispatchEvent(new Event('change'));
+  });
   $('mode').onchange = () => {
     for (const s of [left, right]) if (!s.xml && s.fields && s.ready) {
-      const at = s.rows.findIndex((r) => r.n === +s.header.value);
-      const g = guess(s.rows[at].cells, s.rows[at - 1]?.cells);
+      const g = guessLedger(s.rows, s.rows.find((r) => r.n === +s.header.value));
       s.fields.mst.parentElement.firstChild.textContent = $('mode').value === 'buyer' ? 'MST người mua' : 'MST người bán';
       s.fields.mst.value = g.mst ?? '';
+      s.fields.tax.value = g.tax ?? '';
     }
     reset();
   };
@@ -290,7 +316,7 @@
         if (!c || c.across) return '';
         if (c.err) { r.bad.push(names[k].toLowerCase() + ' bị lỗi: ' + c.err); return ''; }
         return clean(c.v);
-      };
+      }
       r.no = pick('no'); r.mst = pick('mst'); r.serial = pick('serial'); r.form = pick('form');
       r.rawDate = pick('date'); r.date = parseDate(r.rawDate);
       for (const k of moneyKeys) {
@@ -304,7 +330,11 @@
       }
       const currency = pick('currency'), status = fold(pick('status'));
       const total = !r.mst && cells.some((c) => c && !c.err && /^(tong|cong|tong cong|cong (phat sinh|thang|quy|nam|mang sang|chuyen sang).*)$|^tong (cong|so)(?! ty)/.test(fold(c.v)));
+      const filled = cells.map((c) => clean(raw(c))).filter(Boolean);
+      // Mẫu bảng kê có dòng [1] [2] [3]… ngay dưới tiêu đề.
+      const ruler = filled.length > 3 && filled.every((v, k) => /^[[(]?\d{1,2}[\])]?$/.test(v) && (!k || +v.replace(/\D/g, '') === +filled[k - 1].replace(/\D/g, '') + 1));
       if (total) r.none = 'Dòng tổng';
+      else if (ruler) { r.none = 'Dòng đánh số cột'; r.bad = []; for (const k of moneyKeys) r[k] = null; }
       else if (!/\d/.test(r.no) && !r.bad.some((b) => b.startsWith('số hóa đơn'))) r.none = r.no ? 'Ô số hóa đơn không có chữ số: ' + r.no.slice(0, 40) : 'Ô số hóa đơn trống';
       else if (r.form === '6') r.skip = 'Phiếu xuất kho, không phải hóa đơn bán hàng';
       else if (/bi thay the|da huy|bi huy|huy bo|xoa bo/.test(status)) r.skip = 'Trạng thái: ' + pick('status');
@@ -485,7 +515,9 @@
     }
     const rank = new Map(ORDER.map(([k], i) => [k, i]));
     const first = (i) => i.R[0]?.n ?? 0;
-    return items.sort((a, b) => rank.get(a.group) - rank.get(b.group) || first(a) - first(b));
+    // Trong nhóm Không chắc, mục đã bằng tiền xuống cuối để thấy ngay mục cần xem.
+    const calm = (i) => +(i.group === 'unsure' && i.notes.some((n) => n.endsWith('tiền bằng nhau')));
+    return items.sort((a, b) => rank.get(a.group) - rank.get(b.group) || calm(a) - calm(b) || first(a) - first(b));
   }
 
   // ---------- Hiển thị ----------
@@ -529,6 +561,28 @@
     return 'Hóa đơn: ' + nf(result.L.length) + ' bản = ' + part('L') + '.\nSổ: ' + nf(result.R.length) + ' dòng = ' + part('R') + '.\nĐã kiểm tra, mỗi dòng nằm đúng một nhóm.'
       + (result.errors.length ? '\nCòn ' + nf(result.errors.length) + ' mục XML không đọc được, chưa nằm trong kết quả.' : '');
   }
+  // Những điều làm cả bảng kết quả dễ bị hiểu nhầm.
+  function cautions(L, R, fields) {
+    const out = [], buyer = $('mode').value === 'buyer';
+    const skipped = fields.includes('net') && fields.includes('tax') ? [] : moneyKeys.filter((k) => !fields.includes(k));
+    const say = (list) => list.map((k) => k === 'net' ? 'tiền chưa thuế' : names[k].toLowerCase()).join(', ');
+    if (skipped.length) out.push('Mới so ' + say(fields) + '. Còn ' + say(skipped) + ' chưa được so'
+      + ' vì có bên không có hoặc chưa chọn cột. Hóa đơn nằm trong nhóm Khớp vẫn có thể lệch ở phần chưa so.');
+    const numbered = R.filter((r) => r.no && !r.none), odd = numbered.filter((r) => !/^\d+$/.test(number(r.no)));
+    if (odd.length > 2 && odd.length > numbered.length / 2) out.push('Cột số hóa đơn bên sổ có vẻ là số chứng từ nội bộ (ví dụ ' + odd[0].no.slice(0, 20) + '), nên không ghép được. Hãy chọn cột ghi số hóa đơn, hoặc xuất lại sổ có cột này. Đừng coi các mục Chỉ có ở hóa đơn là chưa vào sổ.');
+    if (left.xml) {
+      const own = new Map(), add = (m) => m && own.set(m, (own.get(m) || 0) + 1);
+      for (const i of left.xml) { add(taxKey(i.sellerTax)); if (taxKey(i.buyerTax) !== taxKey(i.sellerTax)) add(taxKey(i.buyerTax)); }
+      const [me] = [...own].sort((a, b) => b[1] - a[1])[0] || [];
+      const [here, there] = buyer ? ['sellerTax', 'buyerTax'] : ['buyerTax', 'sellerTax'];
+      const wrong = left.xml.filter((i) => me && taxKey(i[there]) === me && taxKey(i[here]) !== me);
+      const right = left.xml.some((i) => me && taxKey(i[here]) === me);
+      const partners = new Set(wrong.map((i) => taxKey(i[here])).filter(Boolean));
+      if (wrong.length && (right || partners.size > 1)) out.push((right ? 'Có ' + wrong.length : 'Cả ' + wrong.length) + ' hóa đơn có vẻ là ' + (buyer ? 'mua vào' : 'bán ra') + ' của MST ' + me + ', trong khi bạn đang chọn ' + (buyer ? 'Bán ra' : 'Mua vào')
+        + (right ? '. Các hóa đơn này sẽ hiện như chưa có trong sổ. Hãy bỏ chúng ra rồi đối chiếu lại.' : '. Hãy đổi mục Loại hóa đơn rồi đối chiếu lại.'));
+    }
+    return out;
+  }
   function run() {
     reset();
     try {
@@ -540,11 +594,14 @@
       }
       const has = (s, k) => s.xml || s.fields[k].value !== '';
       const fields = moneyKeys.filter((k) => has(left, k) && has(right, k));
-      if (!fields.length) fail('Chọn ít nhất một cột tiền có ở cả hai bên.');
+      if (!fields.length) {
+        const none = [[right, 'sổ'], [left, 'hóa đơn']].find(([s]) => !moneyKeys.some((k) => has(s, k)));
+        fail((none ? 'Bên ' + none[1] + ' chưa chọn cột tiền nào. ' : 'Hai bên chưa chọn chung cột tiền nào. ') + 'Chọn ít nhất một trong ba mục Chưa thuế, Tiền thuế, Tổng thanh toán. Với sổ chi tiết 1331, chọn cột phát sinh Nợ ở mục Tiền thuế.');
+      }
       const L = left.xml ? xmlRecords(left) : tableRecords(left), R = tableRecords(right);
       const buyer = $('mode').value === 'buyer';
       const items = compare(L, R, fields, buyer);
-      result = { items, L, R, fields, errors: left.xml ? left.errors : [], mstName: buyer ? 'MST người mua' : 'MST người bán' };
+      result = { items, L, R, fields, errors: left.xml ? left.errors : [], cautions: cautions(L, R, fields), mstName: buyer ? 'MST người mua' : 'MST người bán' };
       $('groups').replaceChildren();
       const sizes = new Map(ORDER.map(([g]) => [g, items.filter((i) => i.group === g).length]));
       for (const [g, name] of ORDER) {
@@ -556,6 +613,8 @@
       filter = ORDER.find(([g]) => sizes.get(g))[0]; pageIndex = 0;
       $('audit').textContent = audit();
       $('audit').classList.toggle('bad', !!result.errors.length);
+      $('caution').textContent = result.cautions.join('\n');
+      $('caution').hidden = !result.cautions.length;
       $('results').hidden = $('save').hidden = false;
       draw();
       $('status').textContent = 'Đã đối chiếu xong theo ' + fields.map((k) => names[k].toLowerCase()).join(', ') + '.'
@@ -563,7 +622,12 @@
     } catch (e) {
       result = null;
       $('status').className = 'bad'; $('status').textContent = e.message;
+      return;
     }
+    // Kết quả thường nằm dưới màn hình. Đưa mắt và trình đọc màn hình tới đó.
+    const heading = $('results').querySelector('h2');
+    heading.focus({ preventScroll: true });
+    $('results').scrollIntoView({ block: 'start' });
   }
 
   // ---------- Xuất Excel ----------
@@ -586,6 +650,7 @@
       ['Sổ', right.file + ', trang ' + right.sheetName + ', tiêu đề ở dòng ' + right.header.value], ['Cách ghép', 'Số hóa đơn + ' + result.mstName + ', thêm ký hiệu khi cả hai bên có'],
       ['Các cột tiền đã so', fs.map((k) => names[k]).join(', ')], ['Số bản hóa đơn', String(result.L.length)], ['Số dòng sổ', String(result.R.length)],
       ['Giới hạn', 'Chỉ hỗ trợ rà soát, không thay cho đối chiếu của kế toán. Không xác thực chữ ký số hoặc trạng thái hóa đơn.'],
+      ...result.cautions.map((c) => ['Lưu ý', c]),
       ...result.errors.map((e) => ['Không đọc được', e.source + ' · ' + e.message])];
     const three = fs.flatMap((k) => [[names[k] + ' (HĐ)', 18], [names[k] + ' (sổ)', 18], ['Lệch ' + names[k].toLowerCase(), 18]]);
     const sheet = (name, cols, rows) => ({ name, cols, rows, filterRows: rows.length });

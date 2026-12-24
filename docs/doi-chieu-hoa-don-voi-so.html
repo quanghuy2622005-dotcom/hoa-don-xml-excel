@@ -17,7 +17,7 @@ th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-ali
 main{overflow-wrap:anywhere}code{font-size:.94em}nav{border-top:1px solid var(--line);margin-top:36px}nav h2{margin-top:20px}
 aside{padding:14px 18px;border-left:4px solid var(--main);background:var(--card);margin:20px 0}ul,ol{padding-inline-start:1.5em}
 video{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#17332a}
-td:first-child{white-space:nowrap}
+td:first-child,td:nth-child(2){white-space:nowrap}
 </style>
 </head>
 <body>
@@ -43,12 +43,18 @@ td:first-child{white-space:nowrap}
 </table></div>
 <p>Trên trang So, nhập vào D2 rồi kéo xuống để tìm dòng sổ không có hóa đơn:</p>
 <p><code>=IF(COUNTIFS(HoaDon!$A$2:$A$501,A2,HoaDon!$B$2:$B$501,B2)=0,"Chỉ có trong sổ","Có")</code></p>
-<p>Thay 501 bằng hàng cuối của bạn. Nếu Excel báo lỗi cú pháp, đổi dấu phẩy ngăn đối số thành dấu chấm phẩy.</p>
+<p>Thay 501 bằng hàng cuối của bạn.</p>
+<aside><strong>Excel báo lỗi khi dán công thức?</strong> Có máy dùng dấu chấm phẩy để ngăn các phần của công thức. Khi đó dán các công thức sau (F2 giữ nguyên):
+<p>D2: <code>=SUMIFS(So!$C$2:$C$501;So!$A$2:$A$501;A2;So!$B$2:$B$501;B2)</code></p>
+<p>E2: <code>=COUNTIFS(So!$A$2:$A$501;A2;So!$B$2:$B$501;B2)</code></p>
+<p>G2: <code>=IF(E2=0;"Chỉ có ở hóa đơn";IF(F2=0;"Khớp";"Lệch tiền"))</code></p>
+<p>D2 trên trang So: <code>=IF(COUNTIFS(HoaDon!$A$2:$A$501;A2;HoaDon!$B$2:$B$501;B2)=0;"Chỉ có trong sổ";"Có")</code></p></aside>
 
 <h2>Những chỗ dễ ra kết quả sai</h2>
 <ul>
 <li><strong>Số 0 ở đầu.</strong> Hai hàm trên coi <code>00000101</code> và <code>101</code> là một, nên không cần sửa. VLOOKUP và XLOOKUP thì phân biệt chữ với số và sẽ báo không tìm thấy.</li>
 <li><strong>Dấu gạch và dấu cách trong MST.</strong> <code>0100109106-001</code> khác <code>0100109106001</code>. Làm sạch trước ở một cột phụ, ví dụ <code>=SUBSTITUTE(SUBSTITUTE(B2,"-","")," ","")</code>.</li>
+<li><strong>Dòng sổ để trống MST.</strong> Công thức báo “Chỉ có trong sổ” dù số hóa đơn có thật, và báo hóa đơn đó “Chỉ có ở hóa đơn”. Điền MST trước khi kết luận.</li>
 <li><strong>Dòng tổng trong sổ.</strong> Bỏ các dòng cộng trang, cộng phát sinh khỏi vùng dữ liệu trước khi cộng để kiểm tra.</li>
 <li><strong>Cùng số, cùng người bán nhưng khác ký hiệu.</strong> Đây là hai hóa đơn khác nhau. Khi có cả hai, thêm cột ký hiệu vào điều kiện.</li>
 <li><strong>Số dòng sổ lớn hơn 1.</strong> Có thể sổ tách theo thuế suất, cũng có thể một hóa đơn bị ghi hai lần. Mở các dòng đó ra xem.</li>
@@ -70,6 +76,7 @@ td:first-child{white-space:nowrap}
 <nav aria-label="Hướng dẫn liên quan">
 <h2>Đọc tiếp</h2>
 <ul>
+<li><a href="huong-dan.html">Cách dùng công cụ và ý nghĩa các cảnh báo</a></li>
 <li><a href="gop-xml-vao-excel.html">Gộp nhiều XML hoặc ZIP vào Excel</a></li>
 <li><a href="tim-hoa-don-trung.html">Tìm hóa đơn trùng</a></li>
 <li><a href="kiem-tra-tien-thue.html">Kiểm tra chênh lệch tiền thuế</a></li>

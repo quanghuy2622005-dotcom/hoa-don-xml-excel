@@ -11,6 +11,11 @@
 </head>
 <body>
 <main>
+  <nav aria-label="Công cụ liên quan">
+    <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/xem-hoa-don.html">Xem và in hóa đơn</a>
+    <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/doi-chieu-so.html">Đối chiếu với sổ kế toán</a>
+    <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/huong-dan.html">Hướng dẫn</a>
+  </nav>
   <header>
     <h1>Gộp hóa đơn điện tử XML thành Excel</h1>
     <p>Chọn file XML hoặc ZIP. Công cụ gộp thành một bảng kê .xlsx và chỉ ra hóa đơn cần xem lại.</p>
@@ -21,7 +26,7 @@
     <div class="actions">
       <button type="button" id="btnFile" class="primary">Chọn file XML, ZIP</button>
       <button type="button" id="btnDir">Chọn cả thư mục</button>
-      <button type="button" id="btnDemo">Thử với hóa đơn giả</button>
+      <button type="button" id="btnDemo">Thử với hóa đơn mẫu</button>
     </div>
     <input id="pick" type="file" multiple accept=".xml,.zip" hidden>
     <input id="pickDir" type="file" webkitdirectory hidden>
@@ -43,6 +48,7 @@
       <ul id="notes"></ul>
       <p id="noteMore" class="quiet" hidden></p>
     </details>
+    <p class="quiet">Việc tiếp theo: <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/doi-chieu-so.html">đối chiếu với sổ kế toán</a> để tìm hóa đơn chưa vào sổ, hoặc <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/xem-hoa-don.html">xem và in từng hóa đơn</a>. Ở trang đó bạn chọn lại các file XML này.</p>
     <div id="tableBox">
       <div class="scroll" tabindex="0" role="region" aria-label="Danh sách hóa đơn">
         <table>

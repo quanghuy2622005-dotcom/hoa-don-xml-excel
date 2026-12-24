@@ -46,7 +46,7 @@ td.reason{min-width:210px}
 small{display:block;color:var(--soft)}
 .preview{max-height:240px}
 #output td:nth-child(5),#output td:first-child{overflow-wrap:normal}
-#audit{white-space:pre-line}
+#audit,#caution{white-space:pre-line}
 #demoNote{border-left:4px solid var(--main);background:var(--card);padding:12px 16px;margin-top:16px}
 #output th,#output td{min-width:100px;max-width:170px}
 #output td.num,#output th.num{min-width:112px}
