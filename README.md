@@ -11,12 +11,13 @@ Chỉ cần đọc hoặc in vài hóa đơn? Dùng trang **[Xem và in hóa đ�
 Cần biết sổ kế toán thiếu hay lệch hóa đơn nào? Dùng trang **[Đối chiếu hóa đơn với sổ kế toán](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/doi-chieu-so.html)**: chọn XML, ZIP hoặc bảng Excel ở một bên, sổ `.xlsx` hoặc `.csv` ở bên kia. Trang chia kết quả thành khớp, lệch tiền, chỉ có một bên và không chắc, kèm số dòng trong sổ. Có nút thử với dữ liệu giả.
 
 ## Hướng dẫn theo việc cần làm
-Mỗi trang có video khoảng một phút, kèm cách làm không cần công cụ này.
+Mỗi trang kèm cách làm không cần công cụ này, phần lớn có video khoảng một phút.
 - [Mở file XML hóa đơn](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/mo-file-xml-hoa-don.html)
 - [Gộp nhiều XML vào Excel](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/gop-xml-vao-excel.html)
 - [Tìm hóa đơn trùng](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/tim-hoa-don-trung.html)
 - [Kiểm tra lệch tiền thuế](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/kiem-tra-tien-thue.html)
 - [Lập bảng kê mua vào](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/bang-ke-mua-vao.html)
+- [Đối chiếu với sổ kế toán bằng Excel](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/doi-chieu-hoa-don-voi-so.html)
 - [Ý nghĩa từng cảnh báo](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/huong-dan.html)
 
 ## Có gì trong file Excel

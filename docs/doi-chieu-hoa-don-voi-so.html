@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đối chiếu hóa đơn với sổ kế toán bằng Excel: tìm hóa đơn thiếu và lệch tiền</title>
+<meta name="description" content="Dùng SUMIFS và COUNTIFS để tìm hóa đơn chưa vào sổ, dòng sổ thiếu hóa đơn và số tiền lệch. Có file thực hành và công cụ miễn phí chạy trên máy.">
+<link rel="canonical" href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/doi-chieu-hoa-don-voi-so.html">
+<style>
+:root{color-scheme:light dark;--bg:#f5f7f6;--card:#fff;--ink:#17211e;--soft:#56645f;--line:#d5ddda;--main:#0f5c4d;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#111715;--card:#1a2220;--ink:#e8efec;--soft:#a3b1ac;--line:#33403c;--main:#5cc4ab;--on:#08201a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Segoe UI",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 72px}h1{font-size:clamp(1.7rem,5vw,2.3rem);line-height:1.2;margin:0 0 12px}h2{font-size:1.35rem;margin:40px 0 8px}
+a{color:var(--main)}.go{display:inline-block;background:var(--main);color:var(--on);font-weight:600;padding:10px 20px;border-radius:8px;text-decoration:none;margin:8px 0}
+img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card)}
+th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}li{margin:6px 0}:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+main{overflow-wrap:anywhere}code{font-size:.94em}nav{border-top:1px solid var(--line);margin-top:36px}nav h2{margin-top:20px}
+aside{padding:14px 18px;border-left:4px solid var(--main);background:var(--card);margin:20px 0}ul,ol{padding-inline-start:1.5em}
+video{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#17332a}
+td:first-child{white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<h1>Đối chiếu hóa đơn với sổ kế toán bằng Excel</h1>
+<p>Cuối kỳ cần biết ba điều: hóa đơn nào <strong>chưa vào sổ</strong>, dòng sổ nào <strong>không có hóa đơn</strong> và hóa đơn nào <strong>lệch tiền</strong>. Ghép theo cả <strong>số hóa đơn</strong> và <strong>MST người bán</strong>, vì hai nhà cung cấp có thể cùng có hóa đơn số 42.</p>
+
+<h2>Cách 1: SUMIFS và COUNTIFS</h2>
+<p><a href="mau/thuc-hanh-doi-chieu.xlsx">Tải file thực hành</a> (dữ liệu giả, đã có sẵn công thức) hoặc tự dựng theo các bước sau.</p>
+<ol>
+<li>Tạo trang <strong>HoaDon</strong> với cột A là số hóa đơn, B là MST người bán, C là tổng tiền. Mỗi hóa đơn một dòng.</li>
+<li>Tạo trang <strong>So</strong> với ba cột theo cùng thứ tự, chép từ sổ kế toán. Một hóa đơn có thể nằm trên nhiều dòng.</li>
+<li>Trên trang HoaDon, nhập vào hàng 2 rồi kéo xuống:</li>
+</ol>
+<div class="scroll"><table>
+<thead><tr><th>Ô</th><th>Ý nghĩa</th><th>Công thức</th></tr></thead>
+<tbody>
+<tr><td>D2</td><td>Tổng trong sổ</td><td><code>=SUMIFS(So!$C$2:$C$501,So!$A$2:$A$501,A2,So!$B$2:$B$501,B2)</code></td></tr>
+<tr><td>E2</td><td>Số dòng sổ</td><td><code>=COUNTIFS(So!$A$2:$A$501,A2,So!$B$2:$B$501,B2)</code></td></tr>
+<tr><td>F2</td><td>Chênh lệch</td><td><code>=C2-D2</code></td></tr>
+<tr><td>G2</td><td>Kết quả</td><td><code>=IF(E2=0,"Chỉ có ở hóa đơn",IF(F2=0,"Khớp","Lệch tiền"))</code></td></tr>
+</tbody>
+</table></div>
+<p>Trên trang So, nhập vào D2 rồi kéo xuống để tìm dòng sổ không có hóa đơn:</p>
+<p><code>=IF(COUNTIFS(HoaDon!$A$2:$A$501,A2,HoaDon!$B$2:$B$501,B2)=0,"Chỉ có trong sổ","Có")</code></p>
+<p>Thay 501 bằng hàng cuối của bạn. Nếu Excel báo lỗi cú pháp, đổi dấu phẩy ngăn đối số thành dấu chấm phẩy.</p>
+
+<h2>Những chỗ dễ ra kết quả sai</h2>
+<ul>
+<li><strong>Số 0 ở đầu.</strong> Hai hàm trên coi <code>00000101</code> và <code>101</code> là một, nên không cần sửa. VLOOKUP và XLOOKUP thì phân biệt chữ với số và sẽ báo không tìm thấy.</li>
+<li><strong>Dấu gạch và dấu cách trong MST.</strong> <code>0100109106-001</code> khác <code>0100109106001</code>. Làm sạch trước ở một cột phụ, ví dụ <code>=SUBSTITUTE(SUBSTITUTE(B2,"-","")," ","")</code>.</li>
+<li><strong>Dòng tổng trong sổ.</strong> Bỏ các dòng cộng trang, cộng phát sinh khỏi vùng dữ liệu trước khi cộng để kiểm tra.</li>
+<li><strong>Cùng số, cùng người bán nhưng khác ký hiệu.</strong> Đây là hai hóa đơn khác nhau. Khi có cả hai, thêm cột ký hiệu vào điều kiện.</li>
+<li><strong>Số dòng sổ lớn hơn 1.</strong> Có thể sổ tách theo thuế suất, cũng có thể một hóa đơn bị ghi hai lần. Mở các dòng đó ra xem.</li>
+<li><strong>Hóa đơn thay thế.</strong> Bản gốc đã bị thay thế không nên còn trong phần đem so. <a href="tim-hoa-don-trung.html">Cách nhận biết</a>.</li>
+</ul>
+
+<h2>Cách 2: để công cụ ghép và chia nhóm</h2>
+<p>Trang <a href="doi-chieu-so.html">Đối chiếu hóa đơn với sổ kế toán</a> nhận thẳng file XML, ZIP hoặc bảng Excel ở một bên và sổ <code>.xlsx</code>, <code>.csv</code> ở bên kia. Bạn chọn trang tính, dòng tiêu đề và cột. File không rời khỏi máy.</p>
+<p><a class="go" href="doi-chieu-so.html">Mở trang đối chiếu</a></p>
+<p><img src="doi-chieu.png" alt="Kết quả đối chiếu với dữ liệu giả, có nhóm lệch tiền, chỉ có một bên và không chắc" width="1144" height="388"></p>
+<ul>
+<li><strong>Lệch tiền</strong>: hiện hai số cạnh nhau và phần chênh.</li>
+<li><strong>Chỉ có một bên</strong>: gợi ý dòng gần giống, chẳng hạn cùng tiền, cùng MST nhưng số hóa đơn bị gõ đảo.</li>
+<li><strong>Không chắc</strong>: thiếu MST, khác ký hiệu, trùng khóa. Công cụ không tự ghép các dòng này.</li>
+<li>File Excel tải về ghi số dòng trong sổ để bạn mở đúng chỗ cần sửa.</li>
+</ul>
+<aside>Công cụ mới được thử với dữ liệu giả, chưa thử với sổ xuất từ phần mềm kế toán. Nó chỉ so VND và không tra trạng thái hóa đơn. Hãy xem kết quả như danh sách cần rà soát.</aside>
+
+<nav aria-label="Hướng dẫn liên quan">
+<h2>Đọc tiếp</h2>
+<ul>
+<li><a href="gop-xml-vao-excel.html">Gộp nhiều XML hoặc ZIP vào Excel</a></li>
+<li><a href="tim-hoa-don-trung.html">Tìm hóa đơn trùng</a></li>
+<li><a href="kiem-tra-tien-thue.html">Kiểm tra chênh lệch tiền thuế</a></li>
+<li><a href="bang-ke-mua-vao.html">Lập bảng kê mua vào</a></li>
+</ul>
+</nav>
+</main>
+</body>
+</html>
