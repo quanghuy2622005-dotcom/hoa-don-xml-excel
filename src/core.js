@@ -17,8 +17,8 @@
     let enc = 'utf-8';
     if (bytes[0] === 0xff && bytes[1] === 0xfe) enc = 'utf-16le';
     else if (bytes[0] === 0xfe && bytes[1] === 0xff) enc = 'utf-16be';
-    else if (bytes[0] === 0x3c && bytes[1] === 0x00) enc = 'utf-16le';
-    else if (bytes[0] === 0x00 && bytes[1] === 0x3c) enc = 'utf-16be';
+    else if ([9, 10, 13, 32, 60].includes(bytes[0]) && bytes[1] === 0x00) enc = 'utf-16le';
+    else if (bytes[0] === 0x00 && [9, 10, 13, 32, 60].includes(bytes[1])) enc = 'utf-16be';
     else {
       const head = String.fromCharCode.apply(null, bytes.subarray(0, 200));
       const m = /^(?:\xEF\xBB\xBF)?\s*<\?xml\s[^>]*?encoding\s*=\s*["']([\w.:-]+)["']/i.exec(head);
@@ -55,17 +55,25 @@
     if (s === '') return null;
     if (/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s) && (s.match(/,/g).length > 1 || s.includes('.'))) s = s.replace(/,/g, '');
     const v = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s) ? Number(s) : NaN;
+    if (v === 0 && /[1-9]/.test(s.split(/[eE]/)[0])) return NaN;
     return Math.abs(v) < 1e21 ? v : NaN; // chuẩn cho phép tối đa 21 chữ số
   }
-  const digits = (s) => s.replace(/^[+-]?0*/, '').replace(/[^\d]/g, '').length;
+  const digits = (s) => s.split(/[eE]/)[0].replace(/\D/g, '').replace(/^0+|0+$/g, '').length;
 
-  /* Cộng thập phân chính xác đến 6 chữ số lẻ, không dồn sai số dấu phẩy động. */
-  function sum(values) {
-    let t = 0n;
-    for (const v of values) if (v) t += BigInt(v.toFixed(6).replace('.', ''));
-    const s = (t < 0n ? -t : t).toString().padStart(7, '0');
-    return Number((t < 0n ? '-' : '') + s.slice(0, -6) + '.' + s.slice(-6));
+  /* Cộng theo thang thập phân chung, không làm tròn các số hạng nhỏ trước khi cộng. */
+  function decimalSum(values) {
+    let t = 0n, scale = 0;
+    for (const v of values) {
+      if (!v) continue;
+      if (Number.isSafeInteger(v) && !scale) { t += BigInt(v); continue; }
+      const [mantissa, exponent = 0] = String(v).split('e');
+      const places = (mantissa.split('.')[1] || '').length - exponent;
+      if (places > scale) { t *= 10n ** BigInt(places - scale); scale = places; }
+      t += BigInt(mantissa.replace('.', '')) * 10n ** BigInt(scale - places);
+    }
+    return t + 'e-' + scale;
   }
+  const sum = (values) => Number(decimalSum(values));
 
   function isoDate(s) {
     const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?))?(Z|[+-]\d{2}:\d{2})?$/.exec(s);
@@ -95,6 +103,9 @@
     const nodes = Array.from(doc.getElementsByTagNameNS('*', 'DLHDon'));
     if (!nodes.length) throw new Error('Không thấy dữ liệu hóa đơn điện tử (thẻ DLHDon)');
     const invoices = [], errors = [];
+    for (const h of doc.getElementsByTagNameNS('*', 'HDon')) {
+      if (!h.getElementsByTagNameNS('*', 'DLHDon').length) errors.push({ source, message: 'Có thẻ HDon thiếu dữ liệu hóa đơn (DLHDon)' });
+    }
     for (const n of nodes) {
       const who = 'Hóa đơn số ' + (txt(path(n, 'TTChung', 'SHDon')) || '?');
       if (!kid(n, 'NDHDon')) { errors.push({ source, message: who + ' thiếu phần nội dung (NDHDon)' }); continue; }
@@ -122,7 +133,7 @@
     const n = (el, label) => {
       const s = txt(el), v = num(s);
       if (Number.isNaN(v)) { bad.push(label + ' = "' + s.slice(0, 30) + '"'); return null; }
-      if (v !== null && (Math.abs(v) >= 1e15 || (digits(s) > 15 && /^[+-]?\d+(\.\d{1,6})?$/.test(s)))) big.push(label + ' = ' + s.slice(0, 40));
+      if (v !== null && (Math.abs(v) >= 1e15 || digits(s) > 15)) big.push(label + ' = ' + s.slice(0, 40));
       return v;
     };
     const rawDate = txt(kid(tt, 'NLap'));
@@ -154,8 +165,21 @@
       relNo: relBk ? 'Bảng kê ' + relBk : lq ? [txt(kid(lq, 'KHMSHDCLQuan')) + txt(kid(lq, 'KHHDCLQuan')), txt(kid(lq, 'SHDCLQuan'))].filter(Boolean).join(' - ') : '',
       fees: 0, lines: [], rates: [], issues: [],
     };
-    for (const f of kids(kid(toan, 'DSLPhi'), 'LPhi')) inv.fees += n(kid(f, 'TPhi'), 'Phí') || 0;
-    for (const l of kids(kid(nd, 'DSHHDVu'), 'HHDVu')) {
+    const repeated = new Set();
+    const unique = (el, names) => {
+      for (const k of names) if (kids(el, k).length > 1) repeated.add(k);
+    };
+    unique(dl, ['TTChung', 'NDHDon']);
+    unique(tt, ['KHMSHDon', 'KHHDon', 'SHDon', 'DVTTe', 'TGia', 'TTHDLQuan']);
+    unique(nd, ['NBan', 'NMua', 'TToan']);
+    unique(toan, ['TgTCThue', 'TgTThue', 'TTCKTMai', 'TgTTTBSo', 'TGTKCThue', 'TGTKhac']);
+    const entries = (parent, ds, entry) => kids(parent, ds).flatMap((list) => kids(list, entry));
+    inv.fees = sum(entries(toan, 'DSLPhi', 'LPhi').map((f) => {
+      unique(f, ['TPhi']);
+      return n(kid(f, 'TPhi'), 'Phí');
+    }));
+    for (const l of entries(nd, 'DSHHDVu', 'HHDVu')) {
+      unique(l, ['TChat', 'SLuong', 'DGia', 'STCKhau', 'ThTien', 'TSuat']);
       inv.lines.push({
         kind: txt(kid(l, 'TChat')), stt: txt(kid(l, 'STT')), sku: txt(kid(l, 'MHHDVu')),
         name: txt(kid(l, 'THHDVu')), unit: txt(kid(l, 'DVTinh')),
@@ -164,9 +188,11 @@
         rate: txt(kid(l, 'TSuat')),
       });
     }
-    for (const r of kids(kid(toan, 'THTTLTSuat'), 'LTSuat')) {
+    for (const r of entries(toan, 'THTTLTSuat', 'LTSuat')) {
+      unique(r, ['TSuat', 'ThTien', 'TThue']);
       inv.rates.push({ rate: txt(kid(r, 'TSuat')), net: n(kid(r, 'ThTien'), 'Tiền theo thuế suất'), tax: n(kid(r, 'TThue'), 'Thuế theo thuế suất') });
     }
+    if (repeated.size) inv.issues.push(['Lỗi', 'Thẻ lặp, chỉ lấy giá trị đầu của ' + [...repeated].join(', ')]);
     if (bad.length) inv.issues.push(['Lỗi', 'Không đọc được số: ' + bad.slice(0, 5).join('; ')]);
     if (big.length) inv.issues.push(['Lỗi', 'Số vượt 15 chữ số, Excel không giữ được chính xác: ' + big.slice(0, 3).join('; ')]);
     check(inv);
@@ -186,7 +212,7 @@
     return 10 - (sum % 11) === +m[1][9] ? 'ok' : 'checksum';
   }
 
-  const fmt = (v) => v.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+  const fmt = (v) => v.toLocaleString('vi-VN', { maximumSignificantDigits: 15 });
 
   function check(inv) {
     const add = (level, msg) => inv.issues.push([level, msg]);
@@ -215,11 +241,14 @@
       if (st === 'checksum') add('Cần xem', 'MST ' + who + ' sai số kiểm tra: ' + code);
     }
 
-    const tol = inv.currency === 'VND' || !inv.currency ? Math.max(2, inv.lines.length) : Math.max(0.02, inv.lines.length * 0.01);
+    const paid = inv.lines.filter((l) => !['2', '4'].includes(l.kind) && l.amount !== null).length;
+    const tol = Math.max(2, paid) * (inv.currency === 'VND' || !inv.currency ? 1 : 0.01);
     const near = (a, b) => Math.abs(a - b) <= tol + 1e-6;
     const disc = Math.abs(inv.discount || 0);
 
-    const rateSum = (k) => (inv.rates.length && inv.rates.every((r) => r[k] !== null || (k === 'tax' && rate(r.rate) === null)) ? sum(inv.rates.map((r) => r[k])) : null);
+    const exempt = (s) => /^(KCT|KKKNT)$/i.test(s);
+    const noTax = (s) => exempt(s) || rate(s) === 0;
+    const rateSum = (k) => (inv.rates.length && inv.rates.every((r) => r[k] !== null || (k === 'tax' && noTax(r.rate))) ? sum(inv.rates.map((r) => r[k])) : null);
     const rNet = rateSum('net'), rTax = rateSum('tax');
     // Loại 2 (khuyến mại) và 4 (ghi chú) không cộng vào tiền hàng; loại 3 là chiết khấu.
     const goods = inv.lines.filter((l) => !['2', '3', '4'].includes(l.kind) && !(l.kind === '' && l.amount === null && l.qty === null && l.price === null));
@@ -230,14 +259,19 @@
 
     if (inv.form === '1' && !noMoney) {
       if (inv.net === null) add('Cần xem', 'Thiếu tổng tiền chưa thuế');
-      if (inv.tax === null && !(inv.rates.length && inv.rates.every((r) => rate(r.rate) === null))) add('Cần xem', 'Thiếu tổng tiền thuế');
+      if (inv.tax === null && !(inv.rates.length && inv.rates.every((r) => noTax(r.rate)))) add('Cần xem', 'Thiếu tổng tiền thuế');
     }
     const net = inv.net !== null ? inv.net : rNet !== null ? rNet : gSum === null ? null : gSum - gDisc;
     const tax = inv.tax !== null ? inv.tax : rTax !== null ? rTax : inv.form === '1' ? null : 0;
     if (net !== null && tax !== null && inv.total !== null) {
       const s = sum([net, tax, inv.fees]);
       const cut = inv.other || 0;
-      if (![s, s - disc, s - cut, s - disc - cut].some((v) => near(v, inv.total))) {
+      const lineDisc = goods.filter((l) => l.disc && l.qty !== null && l.price !== null && l.amount !== null && near(l.qty * l.price - Math.abs(l.disc), l.amount));
+      const alreadyDeducted = gSum !== null && disc > tol && (
+        (near(gDisc, disc) && near(gSum - gDisc, net)) ||
+        (near(sum(lineDisc.map((l) => Math.abs(l.disc))), disc) && near(gSum, net)));
+      const possible = alreadyDeducted ? [s, s - cut] : [s, s - disc, s - cut, s - disc - cut];
+      if (!possible.some((v) => near(v, inv.total))) {
         add('Cần xem', 'Chưa thuế + thuế + phí = ' + fmt(s) + ', khác tổng thanh toán ' + fmt(inv.total));
       }
     }
@@ -264,7 +298,8 @@
     }
     // So từng nhóm thuế suất giữa các dòng hàng và bảng tổng hợp.
     const key = (s) => { const p = rate(s); return p === null ? s.toUpperCase() : p * 100 + '%'; };
-    if (!noAmount && !disc && inv.rates.length && goods.length && goods.every((l) => l.rate)) {
+    const allocated = gDisc && near(gDisc, disc) && inv.lines.every((l) => l.kind !== '3' || l.rate);
+    if (!noAmount && (!disc || allocated) && inv.rates.length && goods.length && goods.every((l) => l.rate)) {
       const group = new Map();
       const at = (k) => { if (!group.has(k)) group.set(k, { g: [], d: [], r: [] }); return group.get(k); };
       for (const l of goods) at(key(l.rate)).g.push(l.amount);
@@ -277,13 +312,14 @@
     }
     for (const r of inv.rates) {
       const p = rate(r.rate);
+      if (p === null && !exempt(r.rate)) add('Cần xem', 'Không đọc được thuế suất ' + (r.rate || '(trống)'));
+      if (r.net === null) add('Cần xem', 'Nhóm ' + r.rate + ' thiếu tiền hàng');
+      if (p > 0 && r.tax === null) add('Cần xem', 'Nhóm ' + r.rate + ' thiếu tiền thuế');
+      if (exempt(r.rate) && r.tax) add('Cần xem', 'Nhóm ' + r.rate + ' có tiền thuế ' + fmt(r.tax));
       if (p === null || r.net === null || r.tax === null) continue;
       if (!near(r.net * p, r.tax)) add('Cần xem', 'Thuế ' + r.rate + ' của ' + fmt(r.net) + ' phải là ' + fmt(r.net * p) + ', hóa đơn ghi ' + fmt(r.tax));
     }
-    if (inv.rates.length && inv.tax !== null && inv.rates.every((r) => r.tax !== null || rate(r.rate) === null)) {
-      const s = sum(inv.rates.map((r) => r.tax));
-      if (!near(s, inv.tax)) add('Cần xem', 'Cộng thuế từng thuế suất = ' + fmt(s) + ', khác tổng thuế ' + fmt(inv.tax));
-    }
+    if (rTax !== null && inv.tax !== null && !near(rTax, inv.tax)) add('Cần xem', 'Cộng thuế từng thuế suất = ' + fmt(rTax) + ', khác tổng thuế ' + fmt(inv.tax));
     const pos = inv.serial[3] === 'M'; // khởi tạo từ máy tính tiền: không bắt buộc ký số, mã có dạng riêng
     if (/^C/.test(inv.serial)) {
       if (!inv.code) add('Cần xem', 'Ký hiệu loại có mã (C) nhưng không thấy mã của cơ quan thuế');
@@ -329,15 +365,32 @@
   function linkReplaced(list) {
     const at = new Map();
     const tax = (i) => i.sellerTax.replace(/[\s-]/g, '');
-    for (const i of list) at.set([tax(i), i.form, i.serial, i.no.replace(/^0+(?=\d)/, '')].join('|'), i);
     for (const i of list) {
-      const old = i.relKind === '1' && at.get(tax(i) + '|' + i.relKey);
-      if (!old || old === i) continue;
-      old.issues.push(['Cần xem', 'Đã bị thay thế bởi hóa đơn ' + i.form + i.serial + ' - ' + i.no + ' trong cùng lô, tổng đang cộng cả hai']);
+      if (!tax(i) || !i.form || !i.serial || !i.no) continue;
+      const key = [tax(i), i.form, i.serial, i.no.replace(/^0+(?=\d)/, '')].join('|');
+      if (!at.has(key)) at.set(key, []);
+      at.get(key).push(i);
+    }
+    for (const i of list) {
+      if (i.relKind !== '1') continue;
+      const originals = (at.get(tax(i) + '|' + i.relKey) || []).filter((o) => o !== i);
+      if (!originals.length) continue;
+      for (const old of originals) old.issues.push(['Cần xem', 'Đã bị thay thế bởi hóa đơn ' + i.form + i.serial + ' - ' + i.no + ' trong cùng lô, tổng đang cộng cả hai']);
       i.issues.push(['Cần xem', 'Bản gốc ' + i.relNo + ' cũng có trong lô, tổng đang cộng cả hai']);
     }
   }
   const counted = (i) => i.form !== '6';
+
+  function currencyGroups(invoices) {
+    const groups = new Map();
+    for (const i of invoices) {
+      if (!counted(i)) continue;
+      const c = i.currency || 'Chưa rõ';
+      if (!groups.has(c)) groups.set(c, []);
+      groups.get(c).push(i);
+    }
+    return groups;
+  }
 
   // ---------- ZIP ----------
   const CRC = (() => {
@@ -365,10 +418,12 @@
   function listZip(b) {
     const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
     let e = -1;
-    for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { e = i; break; }
+    for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (v.getUint32(i, true) === 0x06054b50 && i + 22 + v.getUint16(i + 20, true) === b.length) { e = i; break; }
     if (e < 0) throw new Error('File ZIP hỏng hoặc tải chưa xong');
     const count = v.getUint16(e + 10, true); let p = v.getUint32(e + 16, true);
     if (count === 0xffff || p === 0xffffffff) throw new Error('Chưa hỗ trợ ZIP64, hãy chia nhỏ file ZIP');
+    if (v.getUint32(e + 4, true) || count !== v.getUint16(e + 8, true) || p + v.getUint32(e + 12, true) !== e)
+      throw new Error('Mục lục ZIP không khớp hoặc ZIP chia nhiều phần');
     const out = [];
     for (let i = 0; i < count; i++) {
       if (p + 46 > b.length || v.getUint32(p, true) !== 0x02014b50) throw new Error('Mục lục ZIP bị hỏng');
@@ -380,6 +435,7 @@
       });
       p += 46 + nl + xl + cl;
     }
+    if (p !== e) throw new Error('Mục lục ZIP không khớp với số file');
     return out;
   }
 
@@ -402,6 +458,14 @@
   async function readFiles(files, onProgress) {
     const invoices = [], errors = [], budget = { bytes: 0, entries: 0 };
     let ignored = 0;
+    const sources = new Map();
+    function sourceName(s) {
+      let n = sources.get(s) || 1, alias = s;
+      while (sources.has(alias)) alias = s.replace(/(\.(?:xml|zip))?$/i, ' (' + (++n) + ')$1');
+      sources.set(s, n);
+      if (alias !== s) sources.set(alias, 1);
+      return alias;
+    }
     const isZip = (n, b) => b[0] === 0x50 && b[1] === 0x4b && (b[2] === 3 || b[2] === 5);
     async function take(name, bytes, depth) {
       budget.bytes += bytes.length;
@@ -411,11 +475,16 @@
         let found = 0;
         for (const e of listZip(bytes)) {
           if (/\/$/.test(e.name)) continue;
-          if (!/\.(xml|zip)$/i.test(e.name) || /(^|\/)(__MACOSX\/|\._)/.test(e.name)) { ignored++; continue; }
+          if (!/\.(xml|zip)$/i.test(e.name)) { ignored++; continue; }
           found++;
           if (++budget.entries > LIMITS.entries) throw new Error('Quá nhiều file trong ZIP');
-          const inner = name + ' › ' + e.name;
-          try { await take(inner, await readEntry(bytes, e), depth + 1); }
+          const inner = sourceName(name + ' › ' + e.name);
+          try {
+            const data = await readEntry(bytes, e);
+            // Bỏ tệp phụ AppleDouble theo dấu nhận diện, không suy đoán chỉ từ tên.
+            if (/(^|\/)(__MACOSX\/|\._)/.test(e.name) && data[0] === 0 && data[1] === 5 && data[2] === 22 && data[3] === 7) { ignored++; found--; continue; }
+            await take(inner, data, depth + 1);
+          }
           catch (err) { errors.push({ source: inner, message: err.message }); }
         }
         if (!found) throw new Error('ZIP không có file XML nào');
@@ -427,7 +496,7 @@
       errors.push(...got.errors);
     }
     for (let i = 0; i < files.length; i++) {
-      const f = files[i], name = f.webkitRelativePath || f.name;
+      const f = files[i], name = sourceName(f.webkitRelativePath || f.name);
       if (!/\.(xml|zip)$/i.test(name)) ignored++;
       else {
         try { await take(name, new Uint8Array(await f.arrayBuffer()), 0); }
@@ -437,6 +506,11 @@
     }
     const { kept, dropped } = dedupe(invoices);
     linkReplaced(kept);
+    for (const [c, list] of currencyGroups(kept)) {
+      if (list.length < 2) continue;
+      const large = ['net', 'tax', 'total'].some((key) => digits(decimalSum(list.map((i) => i[key]))) > 15);
+      if (large) list[0].issues.push(['Lỗi', 'Tổng lô ' + c + ' vượt 15 chữ số có nghĩa, Excel có thể làm tròn. Hãy chia nhỏ lô.']);
+    }
     for (const i of kept) delete i.body;
     kept.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || a.sellerTax.localeCompare(b.sellerTax) || a.no.localeCompare(b.no, 'vi', { numeric: true }));
     return { invoices: kept, duplicates: dropped, errors, ignored };
@@ -472,7 +546,7 @@
   }
 
   const STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-    + '<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="#,##0.####"/><numFmt numFmtId="166" formatCode="dd/mm/yyyy"/></numFmts>'
+    + '<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00######"/><numFmt numFmtId="165" formatCode="#,##0.########"/><numFmt numFmtId="166" formatCode="dd/mm/yyyy"/></numFmts>'
     + '<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
     + '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F5C4D"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF8D7DA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF1C2"/></patternFill></fill></fills>'
     + '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
@@ -523,12 +597,7 @@
     const main = inv.map((i, k) => [Q(k + 1), status(i), D(i), T(i.form), T(i.serial), T(i.no), T(i.sellerTax), T(i.seller), T(i.buyerTax), T(i.buyer),
       M(i.net), M(i.tax), M(i.discount), M(i.fees || null), M(i.total), T(i.currency || 'Chưa rõ'), Q(i.fx), T(i.pay), T(i.code), T(i.relNo), T(i.issues.map((x) => x[1]).join(' | ')), T(i.source), T(REL[i.relKind] || i.relKind), M(i.other), T(i.version)]);
     // Mỗi loại tiền một dòng tổng, không cộng lẫn VND với ngoại tệ.
-    const sums = new Map();
-    for (const i of inv.filter(counted)) {
-      const c = i.currency || 'Chưa rõ';
-      if (!sums.has(c)) sums.set(c, []);
-      sums.get(c).push(i);
-    }
+    const sums = currencyGroups(inv);
     const totals = Array.from(sums, ([c, list]) => { const s = { net: sum(list.map((i) => i.net)), tax: sum(list.map((i) => i.tax)), total: sum(list.map((i) => i.total)) }, r = new Array(25).fill(null); r[7] = cell('CỘNG MỌI HÓA ĐƠN ĐÃ NHẬP, ' + c, S.bold); r[10] = B(s.net); r[11] = B(s.tax); r[14] = B(s.total); r[15] = cell(c, S.bold); return r; });
     const lines = [], rates = [], issues = [];
     for (const i of inv) {

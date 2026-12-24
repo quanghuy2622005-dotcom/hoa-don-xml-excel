@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Dữ liệu giả để thử công cụ. -->
+<HDon>
+  <DLHDon Id="mau">
+    <TTChung>
+      <PBan>2.1.1</PBan><THDon>Hóa đơn bán hàng (mẫu thử)</THDon><KHMSHDon>2</KHMSHDon>
+      <KHHDon>C26TAA</KHHDon><SHDon>0000108</SHDon><NLap>2026-12-18</NLap>
+      <DVTTe>VND</DVTTe><TGia>1</TGia>
+    </TTChung>
+    <NDHDon>
+      <NBan><Ten>Cửa hàng Mẫu B</Ten><MST>9900000023-001</MST></NBan>
+      <NMua><Ten>Công ty Mẫu Người Mua</Ten><MST>9900000030</MST></NMua>
+      <DSHHDVu>
+        <HHDVu><TChat>1</TChat><STT>1</STT><MHHDVu>HH01</MHHDVu><THHDVu>Vật tư mẫu</THHDVu><DVTinh>Cái</DVTinh><SLuong>3</SLuong><DGia>15000</DGia><ThTien>45000</ThTien></HHDVu>
+      </DSHHDVu>
+      <TToan>
+        <TgTTTBSo>45000</TgTTTBSo>
+      </TToan>
+    </NDHDon>
+  </DLHDon>
+  <MCCQT>0000000000000000000000000000000108</MCCQT>
+  <DSCKS><NBan><Signature xmlns="http://www.w3.org/2000/09/xmldsig#"/></NBan></DSCKS>
+</HDon>

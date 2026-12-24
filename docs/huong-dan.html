@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cách gộp nhiều hóa đơn điện tử XML vào một file Excel</title>
+<title>Hướng dẫn đọc hóa đơn XML và xử lý cảnh báo khi xuất Excel</title>
 <meta name="description" content="Hướng dẫn gộp hàng loạt hóa đơn điện tử XML, ZIP thành một file Excel mà không phải tải hóa đơn lên mạng, và ý nghĩa của từng cảnh báo.">
 <link rel="canonical" href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/huong-dan.html">
 <style>
@@ -18,9 +18,20 @@ th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-ali
 </head>
 <body>
 <main>
-<h1>Cách gộp nhiều hóa đơn điện tử XML vào một file Excel</h1>
+<h1>Hướng dẫn đọc hóa đơn XML và xử lý cảnh báo khi xuất Excel</h1>
 <p>Bạn chọn cả trăm file XML hoặc ZIP một lần và nhận về một file Excel có đủ hóa đơn, dòng hàng và danh sách chỗ cần xem lại. Công cụ miễn phí, chạy trong trình duyệt và không tải hóa đơn lên máy chủ nào.</p>
 <p><a class="go" href="./">Mở công cụ</a></p>
+
+<nav aria-label="Hướng dẫn theo công việc">
+<h2>Bạn cần làm gì?</h2>
+<ul>
+<li><a href="mo-file-xml-hoa-don.html">Mở một file XML hóa đơn</a></li>
+<li><a href="gop-xml-vao-excel.html">Gộp nhiều XML hoặc ZIP vào Excel</a></li>
+<li><a href="tim-hoa-don-trung.html">Tìm hóa đơn trùng</a></li>
+<li><a href="kiem-tra-tien-thue.html">Kiểm tra chênh lệch tiền thuế</a></li>
+<li><a href="bang-ke-mua-vao.html">Lập bảng kê mua vào</a></li>
+</ul>
+</nav>
 
 <h2>Các bước</h2>
 <ol>
@@ -36,18 +47,18 @@ th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-ali
 <thead><tr><th>Cảnh báo</th><th>Nên làm gì</th></tr></thead>
 <tbody>
 <tr><td>Tiền khác tổng thanh toán, hoặc các dòng hàng cộng lại không khớp</td><td>Mở bản gốc để xem có chiết khấu, giảm trừ hay phí mà công cụ chưa hiểu không. Nếu không có, hỏi lại người bán.</td></tr>
-<tr><td>Đã bị thay thế bởi hóa đơn khác trong cùng lô</td><td>Tổng đang cộng cả bản gốc và bản thay thế. Loại bản gốc trước khi dùng số tổng.</td></tr>
+<tr><td>Đã bị thay thế bởi hóa đơn khác trong cùng lô</td><td>Tổng có thể đang cộng cả hai. Đối chiếu quan hệ giữa hai bản và tra trạng thái trước khi tính lại.</td></tr>
 <tr><td>Trùng số hóa đơn nhưng khác nội dung</td><td>Hai file cùng số nhưng không giống nhau. Tra cứu để biết bản nào đúng.</td></tr>
 <tr><td>MST sai định dạng hoặc sai số kiểm tra</td><td>Thường do gõ nhầm. Tra lại mã số thuế trên trang của cơ quan thuế.</td></tr>
 <tr><td>Không thấy mã của cơ quan thuế, hoặc mã không đúng dạng</td><td>Có thể bạn đang có bản nháp hay bản chưa được cấp mã. Tải lại bản chính thức.</td></tr>
-<tr><td>Không thấy chữ ký số của người bán</td><td>Kiểm tra lại nguồn file. Hóa đơn từ máy tính tiền không bắt buộc ký nên công cụ không báo.</td></tr>
+<tr><td>Không thấy chữ ký số của người bán</td><td>Kiểm tra lại nguồn file. Công cụ bỏ qua cảnh báo này khi nhận diện hóa đơn từ máy tính tiền.</td></tr>
 <tr><td>Thiếu loại tiền</td><td>Công cụ không tự coi là VND. Xem bản gốc rồi điền tay.</td></tr>
 </tbody></table></div>
 
 <h2>Câu hỏi thường gặp</h2>
 <p><strong>Mã số thuế có bị mất số 0 ở đầu không?</strong> Không. Mã số thuế và số hóa đơn được ghi dạng chữ, còn tiền và ngày được ghi dạng số để bạn cộng, lọc được ngay.</p>
 <p><strong>Hóa đơn có bị gửi đi đâu không?</strong> Không. File được đọc trong trình duyệt, và trang công cụ tự chặn mã của nó kết nối ra ngoài. Bạn có thể <a href="https://github.com/quanghuy2622005-dotcom/hoa-don-xml-excel/releases/latest">tải công cụ về</a>, ngắt mạng rồi dùng.</p>
-<p><strong>Không bị cảnh báo thì hóa đơn có hợp lệ không?</strong> Chưa chắc. Công cụ không xác thực chữ ký số và không biết hóa đơn đã bị hủy hay chưa. Hãy tra cứu tại <a href="https://hoadondientu.gdt.gov.vn">hoadondientu.gdt.gov.vn</a>.</p>
+<p><strong>Không bị cảnh báo thì hóa đơn có hợp lệ không?</strong> Chưa chắc. Công cụ không xác thực chữ ký số và không biết hóa đơn đã bị hủy hay chưa. Hãy tra cứu tại <a href="https://hoadondientu.gdt.gov.vn/">cổng hóa đơn điện tử của cơ quan thuế</a> (kiểm tra liên kết ngày 25/12/2026).</p>
 <p><strong>Có đọc được PDF không?</strong> Không, chỉ đọc file XML. PDF chỉ là bản để xem, bạn hãy xin người bán file XML.</p>
 <p><strong>Công cụ đã được thử kỹ chưa?</strong> Đây là bản thử nghiệm. Công cụ mới được thử với hóa đơn giả và file mẫu công khai, chưa thử với hóa đơn thật của các nhà cung cấp. Hãy đối chiếu vài hóa đơn đầu tiên với bản gốc.</p>
 

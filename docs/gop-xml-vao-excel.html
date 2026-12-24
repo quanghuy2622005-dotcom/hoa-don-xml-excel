@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gộp nhiều hóa đơn XML vào một file Excel</title>
+<meta name="description" content="Gộp cả thư mục XML hoặc ZIP thành một file Excel. So sánh với Power Query và kiểm tra số hóa đơn khi số dòng khác số file.">
+<link rel="canonical" href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/gop-xml-vao-excel.html">
+<style>
+:root{color-scheme:light dark;--bg:#f5f7f6;--card:#fff;--ink:#17211e;--soft:#56645f;--line:#d5ddda;--main:#0f5c4d;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#111715;--card:#1a2220;--ink:#e8efec;--soft:#a3b1ac;--line:#33403c;--main:#5cc4ab;--on:#08201a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Segoe UI",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 72px}h1{font-size:clamp(1.7rem,5vw,2.3rem);line-height:1.2;margin:0 0 12px}h2{font-size:1.35rem;margin:40px 0 8px}
+a{color:var(--main)}.go{display:inline-block;background:var(--main);color:var(--on);font-weight:600;padding:10px 20px;border-radius:8px;text-decoration:none;margin:8px 0}
+img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card)}
+th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}li{margin:6px 0}:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+main{overflow-wrap:anywhere}code{font-size:.94em}nav{border-top:1px solid var(--line);margin-top:36px}nav h2{margin-top:20px}
+aside{padding:14px 18px;border-left:4px solid var(--main);background:var(--card);margin:20px 0}ul,ol{padding-inline-start:1.5em}
+video{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#17332a}
+</style>
+</head>
+<body>
+<main>
+<h1>Gộp nhiều hóa đơn XML vào một file Excel</h1>
+<p>Để gộp nhiều hóa đơn vào một file Excel, chọn toàn bộ XML và ZIP <strong>trong cùng một lần</strong>, đợi đọc xong rồi bấm <strong>Tải file Excel</strong>. Nếu tháng nào bạn cũng nhận XML cùng cấu trúc và cần giữ bộ cột riêng, Power Query tiện hơn vì có thể làm mới bảng đã thiết lập.</p>
+<p><a class="go" href="./">Gộp XML và ZIP trên máy</a></p>
+
+<h2>Gộp một lô có cả file nén</h2>
+<ol>
+<li>Gom bản sao các file cần đọc vào một thư mục. Nếu giữ ZIP, không cần chép thêm các XML đã giải nén từ chính ZIP đó.</li>
+<li>Trong Chrome hoặc Edge, bấm <strong>Chọn cả thư mục</strong>. Nếu chỉ lấy vài file, bấm <strong>Chọn file XML, ZIP</strong> rồi giữ <kbd>Ctrl</kbd> khi chọn. Mỗi lần chọn mới sẽ thay kết quả trước.</li>
+<li>Đợi dòng <em>Đã đọc xong</em>. Ghi lại ba số <em>Hóa đơn</em>, <em>File không đọc được</em> và <em>Bản trùng đã bỏ</em>. Nếu có lỗi, xem tên file và lý do trong <em>Cần kiểm tra</em>.</li>
+<li>Tải Excel. Trang <strong>Hóa đơn</strong> ghi từng hóa đơn, kèm cột <em>File gốc</em>. Trang <strong>Hàng hóa</strong> ghi từng dòng hàng. Hai trang còn lại dành cho nhóm thuế suất và các mục cần xem lại.</li>
+</ol>
+<aside><strong>Ví dụ với dữ liệu giả.</strong> Một ZIP chứa 10 XML, mỗi XML có một hóa đơn khác nhau. Bạn chọn thêm 2 XML rời, trong đó một bản đã có trong ZIP. Nếu đọc đủ và nhận ra bản trùng, kết quả là 11 hóa đơn từ 3 file đã chọn.</aside>
+<p>Nếu trình duyệt chỉ hiện 200 hóa đơn, mở Excel để xem đủ các dòng. Khi bổ sung một file bị thiếu, chọn lại cả lô để kiểm tra trùng với các file trước.</p>
+
+<h2>Gộp định kỳ bằng Power Query trong Excel</h2>
+<p>Thử trước với hai XML có cấu trúc giống nhau, mỗi file một hóa đơn. Dùng Excel trên Windows có mục <em>Get Data</em>. Giải nén ZIP và để riêng XML trong thư mục nguồn. Lưu sổ Excel ở ngoài thư mục này.</p>
+<ol>
+<li>Chọn <strong>Data → Get Data → From File → From Folder</strong>. Trỏ đến thư mục XML rồi kiểm tra danh sách file.</li>
+<li>Chọn <strong>Combine → Combine &amp; Transform Data</strong>. Trong cửa sổ dùng file mẫu, chọn bảng chứa dữ liệu hóa đơn và xác nhận.</li>
+<li>Trong cửa sổ chỉnh truy vấn, dùng nút hai mũi tên ở đầu cột chứa <em>Table</em> để mở dần <code>DLHDon</code>, <code>TTChung</code> và <code>NDHDon</code> nếu còn lồng nhau. Lấy số, ngày, người bán và tổng tiền từ <code>TToan</code>. Giữ cột tên file nguồn.</li>
+<li>Đặt số hóa đơn và mã số thuế thành <strong>Text</strong> trước bước tự đổi sang số. Nếu đã mất số 0, xóa bước <em>Changed Type</em> đã gây mất số rồi đặt lại kiểu.</li>
+<li>Kiểm tra hai file cho đúng hai dòng, chọn <strong>Home → Close &amp; Load</strong>. Lần sau thêm XML cùng mẫu vào thư mục và chọn <strong>Data → Refresh All</strong>.</li>
+</ol>
+<p>Nếu một hóa đơn có ba món mà tổng thanh toán lặp ba lần, hãy kiểm tra bước mở rộng danh sách hàng. Tạo truy vấn riêng cho chi tiết hàng và giữ truy vấn tổng ở mức một dòng mỗi hóa đơn. Với nhiều cấu trúc XML khác nhau, tách thư mục theo mẫu trước khi gộp.</p>
+<p>Tham khảo hướng dẫn Microsoft về <a href="https://support.microsoft.com/en-us/excel/import-data-from-a-folder-with-multiple-files-power-query">gộp file trong thư mục</a> và <a href="https://learn.microsoft.com/en-us/power-query/connectors/xml">đọc XML lồng nhau</a> (tra ngày 25/12/2026).</p>
+
+<h2>Xem nhanh cách gộp XML vào Excel</h2>
+<video controls playsinline preload="none" width="1280" height="720" poster="video/gop-xml-vao-excel.jpg" aria-label="Xem nhanh cách gộp XML vào Excel"><source src="video/gop-xml-vao-excel.mp4" type="video/mp4"></video>
+<p>Video 76 giây, có phụ đề, không có tiếng. Mọi hóa đơn trong video đều là giả.</p>
+
+<nav aria-label="Hướng dẫn liên quan">
+<h2>Đọc tiếp</h2>
+<ul>
+<li><a href="huong-dan.html">Cách dùng công cụ và ý nghĩa các cảnh báo</a></li>
+<li><a href="mo-file-xml-hoa-don.html">Mở một file XML hóa đơn</a></li>
+<li><a href="tim-hoa-don-trung.html">Tìm hóa đơn trùng</a></li>
+<li><a href="kiem-tra-tien-thue.html">Kiểm tra chênh lệch tiền thuế</a></li>
+<li><a href="bang-ke-mua-vao.html">Lập bảng kê mua vào</a></li>
+</ul>
+</nav>
+</main>
+</body>
+</html>

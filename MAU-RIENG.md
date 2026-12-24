@@ -6,6 +6,15 @@ Công cụ miễn phí xuất một bảng kê chung. Nếu mỗi tháng bạn v
 
 [Tải file Excel trình diễn](docs/mau-so-mua-vao.xlsx). Mọi tên công ty, mã số thuế và số tiền trong đó đều là giả.
 
+### Ba mẫu trình diễn khác
+- Bảng kê bán ra: [file Excel](docs/mau/bang-ke-ban-ra.xlsx)
+- Chi tiết hàng hóa theo dòng: [file Excel](docs/mau/chi-tiet-hang-hoa.xlsx)
+- Tổng hợp theo nhà cung cấp: [file Excel](docs/mau/tong-hop-nha-cung-cap.xlsx)
+
+![Mẫu tổng hợp theo nhà cung cấp, làm từ hóa đơn giả](docs/mau/tong-hop-nha-cung-cap.png)
+
+![Mẫu bảng kê bán ra, làm từ hóa đơn giả](docs/mau/bang-ke-ban-ra.png)
+
 ## Mẫu riêng làm được gì
 - Đúng tên cột, thứ tự cột, tiêu đề và độ rộng bạn cần, tối đa 20 cột.
 - Mỗi dòng là một hóa đơn, một mức thuế suất hoặc một mặt hàng.

@@ -6,7 +6,14 @@
 
 **[Dùng ngay trên web](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/)** hoặc **[tải bản mới nhất](https://github.com/quanghuy2622005-dotcom/hoa-don-xml-excel/releases/latest/download/gop-hoa-don-xml.html)** (một file HTML) rồi mở bằng Chrome hoặc Edge, chọn các file XML, ZIP hoặc cả thư mục, rồi bấm **Tải file Excel**. Không cần cài đặt, dùng được khi ngắt mạng. Thư mục `mau-thu/` có bốn hóa đơn giả để thử.
 
-Xem thêm: [hướng dẫn và ý nghĩa từng cảnh báo](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/huong-dan.html).
+## Hướng dẫn theo việc cần làm
+Mỗi trang có video khoảng một phút, kèm cách làm không cần công cụ này.
+- [Mở file XML hóa đơn](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/mo-file-xml-hoa-don.html)
+- [Gộp nhiều XML vào Excel](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/gop-xml-vao-excel.html)
+- [Tìm hóa đơn trùng](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/tim-hoa-don-trung.html)
+- [Kiểm tra lệch tiền thuế](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/kiem-tra-tien-thue.html)
+- [Lập bảng kê mua vào](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/bang-ke-mua-vao.html)
+- [Ý nghĩa từng cảnh báo](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/huong-dan.html)
 
 ## Có gì trong file Excel
 | Trang | Nội dung |

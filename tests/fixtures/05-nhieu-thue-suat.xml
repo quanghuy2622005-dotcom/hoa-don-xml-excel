@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Dữ liệu giả để thử công cụ. -->
+<HDon>
+  <DLHDon Id="mau">
+    <TTChung>
+      <PBan>2.1.1</PBan><THDon>Hóa đơn giá trị gia tăng (mẫu thử)</THDon><KHMSHDon>1</KHMSHDon>
+      <KHHDon>C26TAA</KHHDon><SHDon>0000105</SHDon><NLap>2026-12-15</NLap>
+      <DVTTe>VND</DVTTe><TGia>1</TGia>
+    </TTChung>
+    <NDHDon>
+      <NBan><Ten>Công ty Mẫu Văn Phòng Phẩm</Ten><MST>9900000016</MST></NBan>
+      <NMua><Ten>Công ty Mẫu Người Mua</Ten><MST>9900000030</MST></NMua>
+      <DSHHDVu>
+        <HHDVu><TChat>1</TChat><STT>1</STT><MHHDVu>HH01</MHHDVu><THHDVu>Bìa mẫu</THHDVu><DVTinh>Cái</DVTinh><SLuong>2</SLuong><DGia>50000</DGia><ThTien>100000</ThTien><TSuat>8%</TSuat></HHDVu>
+        <HHDVu><TChat>1</TChat><STT>2</STT><MHHDVu>HH02</MHHDVu><THHDVu>Đóng gói mẫu</THHDVu><DVTinh>Cái</DVTinh><SLuong>1</SLuong><DGia>80000</DGia><ThTien>80000</ThTien><TSuat>10%</TSuat></HHDVu>
+        <HHDVu><TChat>1</TChat><STT>3</STT><MHHDVu>HH03</MHHDVu><THHDVu>Dịch vụ A</THHDVu><DVTinh>Cái</DVTinh><SLuong>1</SLuong><DGia>30000</DGia><ThTien>30000</ThTien><TSuat>KCT</TSuat></HHDVu>
+        <HHDVu><TChat>1</TChat><STT>4</STT><MHHDVu>HH04</MHHDVu><THHDVu>Dịch vụ B</THHDVu><DVTinh>Cái</DVTinh><SLuong>1</SLuong><DGia>20000</DGia><ThTien>20000</ThTien><TSuat>KKKNT</TSuat></HHDVu>
+        <HHDVu><TChat>3</TChat><STT>5</STT><THHDVu>Chiết khấu</THHDVu><ThTien>10000</ThTien><TSuat>8%</TSuat></HHDVu>
+        <HHDVu><TChat>2</TChat><STT>6</STT><MHHDVu>HH06</MHHDVu><THHDVu>Quà tặng</THHDVu><DVTinh>Cái</DVTinh><SLuong>1</SLuong><DGia>12000</DGia><ThTien>12000</ThTien><TSuat>8%</TSuat></HHDVu>
+        <HHDVu><TChat>4</TChat><STT>7</STT><THHDVu>Giao trong ngày</THHDVu></HHDVu>
+      </DSHHDVu>
+      <TToan>
+        <THTTLTSuat>
+          <LTSuat><TSuat>8%</TSuat><ThTien>90000</ThTien><TThue>7200</TThue></LTSuat>
+          <LTSuat><TSuat>10%</TSuat><ThTien>80000</ThTien><TThue>8000</TThue></LTSuat>
+          <LTSuat><TSuat>KCT</TSuat><ThTien>30000</ThTien></LTSuat>
+          <LTSuat><TSuat>KKKNT</TSuat><ThTien>20000</ThTien></LTSuat>
+        </THTTLTSuat>
+        <TgTCThue>220000</TgTCThue><TgTThue>15200</TgTThue><TTCKTMai>10000</TTCKTMai><TgTTTBSo>235200</TgTTTBSo>
+      </TToan>
+    </NDHDon>
+  </DLHDon>
+  <MCCQT>0000000000000000000000000000000105</MCCQT>
+  <DSCKS><NBan><Signature xmlns="http://www.w3.org/2000/09/xmldsig#"/></NBan></DSCKS>
+</HDon>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cách kiểm tra tiền thuế bị lệch trên hóa đơn</title>
+<meta name="description" content="Tính lại tiền thuế theo từng nhóm trong Excel bằng một ví dụ hai mức. Xác định chênh lệch nằm ở nhóm nào, tổng thuế hay tổng thanh toán.">
+<link rel="canonical" href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/kiem-tra-tien-thue.html">
+<style>
+:root{color-scheme:light dark;--bg:#f5f7f6;--card:#fff;--ink:#17211e;--soft:#56645f;--line:#d5ddda;--main:#0f5c4d;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#111715;--card:#1a2220;--ink:#e8efec;--soft:#a3b1ac;--line:#33403c;--main:#5cc4ab;--on:#08201a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Segoe UI",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 72px}h1{font-size:clamp(1.7rem,5vw,2.3rem);line-height:1.2;margin:0 0 12px}h2{font-size:1.35rem;margin:40px 0 8px}
+a{color:var(--main)}.go{display:inline-block;background:var(--main);color:var(--on);font-weight:600;padding:10px 20px;border-radius:8px;text-decoration:none;margin:8px 0}
+img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card)}
+th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}li{margin:6px 0}:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+main{overflow-wrap:anywhere}code{font-size:.94em}nav{border-top:1px solid var(--line);margin-top:36px}nav h2{margin-top:20px}
+aside{padding:14px 18px;border-left:4px solid var(--main);background:var(--card);margin:20px 0}ul,ol{padding-inline-start:1.5em}
+video{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#17332a}
+</style>
+</head>
+<body>
+<main>
+<h1>Cách kiểm tra tiền thuế bị lệch trên hóa đơn</h1>
+<p>Để tìm chỗ lệch tiền thuế, lấy tiền chưa thuế <strong>của từng nhóm</strong> nhân với tỷ lệ ghi cho nhóm đó. So với tiền thuế của nhóm, rồi cộng các khoản thuế đã ghi và so với tổng thuế. Hai phép kiểm tra này có thể cho kết quả khác nhau.</p>
+
+<h2>Ví dụ tổng cộng khớp nhưng một nhóm bị lệch</h2>
+<p>Đây là số liệu giả để minh họa phép nhân. Các tỷ lệ trong bảng chỉ là dữ liệu đầu vào của ví dụ.</p>
+<table>
+<thead><tr><th scope="col">Nhóm</th><th scope="col">Chưa thuế (đ)</th><th scope="col">Thuế tính lại (đ)</th><th scope="col">Thuế đã ghi (đ)</th></tr></thead>
+<tbody>
+<tr><th scope="row">8%</th><td>500.000</td><td>40.000</td><td>40.000</td></tr>
+<tr><th scope="row">10%</th><td>200.000</td><td>20.000</td><td>21.000</td></tr>
+<tr><th scope="row">Cộng</th><td>700.000</td><td>60.000</td><td>61.000</td></tr>
+</tbody>
+</table>
+<p>Nếu tổng thuế ghi là 61.000 đồng, cộng cột cuối sẽ thấy khớp. Nhưng 200.000 × 10% chỉ bằng 20.000. Cần xem lại nhóm thứ hai vì số đã ghi cao hơn phép nhân 1.000 đồng.</p>
+
+<h2>Tự kiểm tra trong Excel</h2>
+<p>Với một hóa đơn hoặc khi muốn thấy cả chênh lệch nhỏ, tính tay trong Excel thuận tiện hơn. Tạo bảng trống với bốn cột theo thứ tự trên.</p>
+<ol>
+<li>Nhập tỷ lệ ở A2 như <strong>8%</strong>, tiền chưa thuế ở B2 và tiền thuế đã ghi ở D2. Tại C2 nhập <code>=B2*A2</code>. Nhập <code>=D2-C2</code> ở E2 để thấy phần chênh.</li>
+<li>Làm tương tự ở hàng 3 cho nhóm thứ hai. So <code>=SUM(D2:D3)</code> với tổng thuế trên bản gốc. Nếu có thêm nhóm, kéo dài vùng tính tương ứng.</li>
+<li>Nếu tỷ lệ là chữ, bị thiếu hoặc không đọc được, ghi chú để kiểm tra riêng. Tránh tự thay bằng 0%. Khi lệch ít, tăng số chữ số thập phân hiển thị để xem có chênh do làm tròn từng dòng hay không.</li>
+</ol>
+
+<h2>Rà nhiều hóa đơn XML</h2>
+<p><a class="go" href="./">Mở công cụ để đối chiếu</a></p>
+<ol>
+<li>Chọn XML hoặc ZIP và tải Excel. Trong <strong>Cần kiểm tra</strong>, tìm thông báo bắt đầu bằng <em>Thuế</em> hoặc <em>Cộng thuế từng thuế suất</em>.</li>
+<li>Mở <strong>Theo thuế suất</strong>. Lọc theo MST người bán, ký hiệu và số hóa đơn. So từng nhóm với file gốc. Trang này lấy nhóm từ XML nên có thể trống khi file không có bảng nhóm.</li>
+<li>Nếu chỉ lệch tổng thanh toán, xem lại phí, chiết khấu và giảm trừ trên trang <strong>Hóa đơn</strong>. Kiểm tra khoản nào đã tính trong tiền hàng để tránh trừ hai lần.</li>
+</ol>
+<aside><strong>Giới hạn của cảnh báo.</strong> Công cụ có ngưỡng chênh lệch để giảm cảnh báo do làm tròn. Ví dụ với một hóa đơn VND gồm 6 dòng hàng thường đều có thành tiền, chênh 5 đồng khi nhân tiền hàng của nhóm với tỷ lệ sẽ chưa làm bật cảnh báo này. Không dùng ngưỡng của phần mềm để kết luận về thuế.</aside>
+<p>Phép tính chỉ kiểm tra các số ghi trong file. Công cụ không xác định tỷ lệ nào áp dụng cho mặt hàng. Nếu còn nghi vấn, giữ nguyên XML, trao đổi với người bán và đối chiếu thông tin trên <a href="https://hoadondientu.gdt.gov.vn/">cổng hóa đơn điện tử của cơ quan thuế</a> (kiểm tra liên kết ngày 25/12/2026).</p>
+
+<h2>Xem nhanh cách rà tiền thuế nhiều hóa đơn</h2>
+<video controls playsinline preload="none" width="1280" height="720" poster="video/kiem-tra-tien-thue.jpg" aria-label="Xem nhanh cách rà tiền thuế nhiều hóa đơn"><source src="video/kiem-tra-tien-thue.mp4" type="video/mp4"></video>
+<p>Video 53 giây, có phụ đề, không có tiếng. Mọi hóa đơn trong video đều là giả.</p>
+
+<nav aria-label="Hướng dẫn liên quan">
+<h2>Đọc tiếp</h2>
+<ul>
+<li><a href="huong-dan.html">Cách dùng công cụ và ý nghĩa các cảnh báo</a></li>
+<li><a href="mo-file-xml-hoa-don.html">Mở một file XML hóa đơn</a></li>
+<li><a href="gop-xml-vao-excel.html">Gộp nhiều XML hoặc ZIP vào Excel</a></li>
+<li><a href="tim-hoa-don-trung.html">Tìm hóa đơn trùng</a></li>
+<li><a href="bang-ke-mua-vao.html">Lập bảng kê mua vào</a></li>
+</ul>
+</nav>
+</main>
+</body>
+</html>

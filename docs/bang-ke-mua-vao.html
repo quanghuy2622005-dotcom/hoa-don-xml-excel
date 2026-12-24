@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lập bảng kê mua vào từ file XML hóa đơn</title>
+<meta name="description" content="Lọc hóa đơn theo mã số thuế người mua, ngày lập và tiền tệ. Dùng SUBTOTAL để tính đúng phần đang xem và tách những dòng cần kiểm tra.">
+<link rel="canonical" href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/bang-ke-mua-vao.html">
+<style>
+:root{color-scheme:light dark;--bg:#f5f7f6;--card:#fff;--ink:#17211e;--soft:#56645f;--line:#d5ddda;--main:#0f5c4d;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#111715;--card:#1a2220;--ink:#e8efec;--soft:#a3b1ac;--line:#33403c;--main:#5cc4ab;--on:#08201a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Segoe UI",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 72px}h1{font-size:clamp(1.7rem,5vw,2.3rem);line-height:1.2;margin:0 0 12px}h2{font-size:1.35rem;margin:40px 0 8px}
+a{color:var(--main)}.go{display:inline-block;background:var(--main);color:var(--on);font-weight:600;padding:10px 20px;border-radius:8px;text-decoration:none;margin:8px 0}
+img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card)}
+th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}li{margin:6px 0}:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+main{overflow-wrap:anywhere}code{font-size:.94em}nav{border-top:1px solid var(--line);margin-top:36px}nav h2{margin-top:20px}
+aside{padding:14px 18px;border-left:4px solid var(--main);background:var(--card);margin:20px 0}ul,ol{padding-inline-start:1.5em}
+video{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#17332a}
+</style>
+</head>
+<body>
+<main>
+<h1>Lập bảng kê mua vào từ file XML hóa đơn</h1>
+<p>Để lập bảng kê mua vào từ XML, gộp hóa đơn vào Excel, lọc <strong>MST người mua</strong> của đơn vị mình rồi chọn kỳ cần xem theo <strong>Ngày lập</strong>. Giữ một dòng cho mỗi hóa đơn, tách riêng từng loại tiền và chỉ tính tổng những dòng đã đối chiếu.</p>
+
+<h2>Chọn đúng những hóa đơn mua vào</h2>
+<ol>
+<li>Đưa các XML và ZIP cần rà vào một thư mục. Mở công cụ, chọn <strong>Chọn cả thư mục</strong>, xem <em>File không đọc được</em> rồi bấm <strong>Tải file Excel</strong>.</li>
+<li>Lưu một bản sao để làm việc. Trong trang <strong>Hóa đơn</strong>, dùng mũi tên lọc ở cột <strong>I – MST người mua</strong>. Đối chiếu thêm <strong>J – Người mua</strong>. Rà riêng dòng thiếu mã, tên khác hoặc mã chi nhánh chưa rõ. Công cụ đọc cả đầu vào và đầu ra.</li>
+<li>Lọc <strong>C – Ngày lập</strong> theo khoảng thời gian cần xem và <strong>P – Tiền tệ</strong> theo từng đồng tiền. Chẳng hạn, để xem tháng 12/2026, chọn các ngày từ 01/12 đến hết 31/12/2026. Tách dòng thiếu ngày hoặc loại tiền.</li>
+<li>Xem <strong>Tình trạng</strong>, <strong>Chi tiết cảnh báo</strong>, <strong>HĐ liên quan</strong> và <strong>Loại quan hệ</strong>. Đưa các dòng còn nghi trùng, thay thế hoặc điều chỉnh vào danh sách chờ đối chiếu. Giữ cột <strong>File gốc</strong> để mở lại đúng XML.</li>
+</ol>
+<p><a class="go" href="./">Gộp hóa đơn để lập bảng kê</a></p>
+
+<h2>Tính tổng sau khi lọc</h2>
+<p>Dòng <strong>CỘNG MỌI HÓA ĐƠN ĐÃ NHẬP</strong> ở cuối trang là số đã ghi sẵn theo loại tiền. Lọc theo tháng hay người mua sẽ không tính lại dòng này. Bảng Excel còn có thể chứa phiếu xuất kho mà tổng của công cụ đã bỏ qua. Hãy loại các phiếu đó khỏi vùng cần cộng bằng bộ lọc <em>Mẫu số</em> (mẫu 6 trong công cụ).</p>
+<p>Giả sử các dòng hóa đơn nằm từ hàng 2 đến 101 và bạn đã lọc chỉ còn những dòng cần tính. Nhập công thức ở vùng trống ngoài bảng, chẳng hạn AA1 đến AA3. Thay 101 bằng hàng hóa đơn cuối, <strong>không lấy hàng tổng</strong>.</p>
+<table>
+<thead><tr><th scope="col">Khoản đang hiển thị</th><th scope="col">Công thức</th></tr></thead>
+<tbody>
+<tr><td>Tiền chưa thuế</td><td><code>=SUBTOTAL(109,K2:K101)</code></td></tr>
+<tr><td>Tiền thuế</td><td><code>=SUBTOTAL(109,L2:L101)</code></td></tr>
+<tr><td>Tổng thanh toán</td><td><code>=SUBTOTAL(109,O2:O101)</code></td></tr>
+</tbody>
+</table>
+<p>Nếu Excel dùng dấu chấm phẩy để ngăn đối số, thay dấu phẩy trong công thức. Thử lọc còn một hóa đơn và so cả ba kết quả với bản gốc trước khi mở rộng bộ lọc.</p>
+
+<h2>Khi đã có danh sách từ phần mềm kế toán</h2>
+<p>Nếu danh sách đã có phân loại mua vào và ghi chú nội bộ, dùng bản xuất đó sẽ giữ được thông tin mà XML không có. Trong Excel, chọn vùng dữ liệu gồm cả tiêu đề, bỏ dòng tổng, rồi vào <strong>Insert → PivotTable → New Worksheet</strong>.</p>
+<ul>
+<li>Đưa ngày lập và loại tiền vào <em>Filters</em>. Chọn một kỳ và một đồng tiền.</li>
+<li>Kéo MST người bán và tên người bán vào <em>Rows</em>. Đưa tổng thanh toán vào <em>Values</em>, kiểm tra đang dùng <em>Sum</em>. Nếu chỉ thấy <em>Count</em>, kiểm tra cột tiền có bị lưu dạng chữ không.</li>
+<li>Đối chiếu một nhà cung cấp với danh sách gốc. Nếu một hóa đơn chiếm nhiều hàng, kiểm tra xem bạn có đang cộng lặp tổng thanh toán theo từng món không.</li>
+</ul>
+<aside>Bảng này phục vụ đối chiếu nội bộ. Nó không tự xác minh trạng thái hóa đơn hoặc quyết định khoản nào được khấu trừ.</aside>
+
+<h2>Xem nhanh cách lập bảng kê mua vào</h2>
+<video controls playsinline preload="none" width="1280" height="720" poster="video/bang-ke-mua-vao.jpg" aria-label="Xem nhanh cách lập bảng kê mua vào"><source src="video/bang-ke-mua-vao.mp4" type="video/mp4"></video>
+<p>Video 55 giây, có phụ đề, không có tiếng. Mọi hóa đơn trong video đều là giả.</p>
+
+<nav aria-label="Hướng dẫn liên quan">
+<h2>Đọc tiếp</h2>
+<ul>
+<li><a href="huong-dan.html">Cách dùng công cụ và ý nghĩa các cảnh báo</a></li>
+<li><a href="mo-file-xml-hoa-don.html">Mở một file XML hóa đơn</a></li>
+<li><a href="gop-xml-vao-excel.html">Gộp nhiều XML hoặc ZIP vào Excel</a></li>
+<li><a href="tim-hoa-don-trung.html">Tìm hóa đơn trùng</a></li>
+<li><a href="kiem-tra-tien-thue.html">Kiểm tra chênh lệch tiền thuế</a></li>
+</ul>
+</nav>
+</main>
+</body>
+</html>

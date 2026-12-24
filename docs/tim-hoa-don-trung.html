@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cách tìm hóa đơn trùng mà không xóa nhầm</title>
+<meta name="description" content="Dùng COUNTIFS để dò theo người bán, mẫu số, ký hiệu và số hóa đơn. Phân biệt file lặp, cùng số khác nội dung và hóa đơn thay thế.">
+<link rel="canonical" href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/tim-hoa-don-trung.html">
+<style>
+:root{color-scheme:light dark;--bg:#f5f7f6;--card:#fff;--ink:#17211e;--soft:#56645f;--line:#d5ddda;--main:#0f5c4d;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#111715;--card:#1a2220;--ink:#e8efec;--soft:#a3b1ac;--line:#33403c;--main:#5cc4ab;--on:#08201a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Segoe UI",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 72px}h1{font-size:clamp(1.7rem,5vw,2.3rem);line-height:1.2;margin:0 0 12px}h2{font-size:1.35rem;margin:40px 0 8px}
+a{color:var(--main)}.go{display:inline-block;background:var(--main);color:var(--on);font-weight:600;padding:10px 20px;border-radius:8px;text-decoration:none;margin:8px 0}
+img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card)}
+th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}li{margin:6px 0}:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+main{overflow-wrap:anywhere}code{font-size:.94em}nav{border-top:1px solid var(--line);margin-top:36px}nav h2{margin-top:20px}
+aside{padding:14px 18px;border-left:4px solid var(--main);background:var(--card);margin:20px 0}ul,ol{padding-inline-start:1.5em}
+video{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#17332a}
+</style>
+</head>
+<body>
+<main>
+<h1>Cách tìm hóa đơn trùng mà không xóa nhầm</h1>
+<p>Muốn tìm hóa đơn trùng, hãy so đồng thời <strong>MST người bán, mẫu số, ký hiệu và số hóa đơn</strong>. Hai nhà cung cấp có thể cùng gửi hóa đơn số 42. Chỉ đánh dấu các dòng trùng cả bốn thông tin để xem tiếp nội dung trước khi quyết định có bỏ dòng nào khỏi bảng tính.</p>
+
+<h2>Dò ngay trong Excel bằng COUNTIFS</h2>
+<p>Cách này tiện hơn nếu bạn đã có bảng của nhiều tháng, kể cả khi không giữ tất cả XML trong cùng thư mục. Thao tác trên một bản sao của trang <em>Hóa đơn</em> hoặc sắp xếp bảng của bạn theo các cột sau.</p>
+<ol>
+<li>Đặt <strong>D</strong> là mẫu số, <strong>E</strong> là ký hiệu, <strong>F</strong> là số hóa đơn và <strong>G</strong> là MST người bán. Giữ nguyên dữ liệu gốc. Tách các dòng thiếu thông tin ra để xem riêng.</li>
+<li>Giả sử dữ liệu nằm ở hàng 2 đến 501. Đặt tên cột trống <strong>Z</strong> là <em>Số lần gặp</em>. Nhập công thức sau vào Z2 rồi kéo đến Z501.</li>
+</ol>
+<aside><code>=COUNTIFS($D$2:$D$501,D2,$E$2:$E$501,E2,$F$2:$F$501,F2,$G$2:$G$501,G2)</code></aside>
+<p>Thay 501 bằng hàng dữ liệu cuối, bỏ các dòng tổng. Nếu Excel báo lỗi cú pháp, đổi dấu phẩy ngăn đối số thành dấu chấm phẩy.</p>
+<p>Chọn riêng Z2 đến Z501, vào <strong>Home → Conditional Formatting → Highlight Cells Rules → Greater Than</strong>, nhập <strong>1</strong>. Kiểm tra các hàng được tô màu. Nếu dữ liệu đến từ nhiều nguồn, rà lại khoảng trắng, dấu gạch trong MST và cách ghi số 0 đầu. Công thức chỉ đếm lần gặp, không so từng mặt hàng.</p>
+
+<h2>Nếu còn XML, kiểm tra cả nội dung</h2>
+<p>Chọn tất cả file cần so trong một lần. Xem <strong>Bản trùng đã bỏ</strong>, rồi bấm <strong>Tải file Excel</strong>. Tại trang <em>Cần kiểm tra</em>, đọc ba cột <em>Mức</em>, <em>Nội dung</em> và <em>File gốc</em>.</p>
+<p><a class="go" href="./">Kiểm tra lô XML</a></p>
+<table>
+<thead><tr><th scope="col">Kết quả</th><th scope="col">Cách xử lý</th></tr></thead>
+<tbody>
+<tr><td>Đã bỏ bản trùng</td><td>Công cụ chỉ giữ một bản trong kết quả, ưu tiên bản có nhiều thông tin chữ ký và mã cơ quan thuế hơn nếu nội dung khớp. Xem tên bản được giữ ở cột Nội dung. File trên máy vẫn nguyên vẹn.</td></tr>
+<tr><td>Trùng số hóa đơn nhưng khác nội dung</td><td>Cả hai vẫn có trong bảng. So ngày, tổng tiền, người mua, dòng hàng và mã cơ quan thuế. Tạm tách cả hai khỏi phần đã đối chiếu.</td></tr>
+<tr><td>Đã bị thay thế trong cùng lô</td><td>Đây là quan hệ giữa các hóa đơn. Xem cột HĐ liên quan và Loại quan hệ, đối chiếu bản gốc trước khi tính tổng.</td></tr>
+</tbody>
+</table>
+<p>Công cụ bỏ qua dấu cách và dấu gạch trong MST, bỏ số 0 đầu số hóa đơn khi tìm cặp để so. Nội dung bên trong vẫn có thể khác. Nếu thiếu MST người bán hoặc số hóa đơn, công cụ giữ dòng đó và bỏ qua bước dò trùng.</p>
+<p>Khi chưa rõ bản nào đang có hiệu lực, đối chiếu với bên bán và <a href="https://hoadondientu.gdt.gov.vn/">cổng hóa đơn điện tử của cơ quan thuế</a> (kiểm tra liên kết ngày 25/12/2026). Công cụ không tự tra trạng thái.</p>
+
+<h2>Xem nhanh cách tìm hóa đơn trùng</h2>
+<video controls playsinline preload="none" width="1280" height="720" poster="video/tim-hoa-don-trung.jpg" aria-label="Xem nhanh cách tìm hóa đơn trùng"><source src="video/tim-hoa-don-trung.mp4" type="video/mp4"></video>
+<p>Video 62 giây, có phụ đề, không có tiếng. Mọi hóa đơn trong video đều là giả.</p>
+
+<nav aria-label="Hướng dẫn liên quan">
+<h2>Đọc tiếp</h2>
+<ul>
+<li><a href="huong-dan.html">Cách dùng công cụ và ý nghĩa các cảnh báo</a></li>
+<li><a href="mo-file-xml-hoa-don.html">Mở một file XML hóa đơn</a></li>
+<li><a href="gop-xml-vao-excel.html">Gộp nhiều XML hoặc ZIP vào Excel</a></li>
+<li><a href="kiem-tra-tien-thue.html">Kiểm tra chênh lệch tiền thuế</a></li>
+<li><a href="bang-ke-mua-vao.html">Lập bảng kê mua vào</a></li>
+</ul>
+</nav>
+</main>
+</body>
+</html>

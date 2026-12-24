@@ -4,7 +4,7 @@
   const SHOW = 200;
   let result = null, busy = false, missed = false;
 
-  const money = (v) => (v === null ? '' : v.toLocaleString('vi-VN', { maximumFractionDigits: 2 }));
+  const money = (v) => (v === null ? '' : v.toLocaleString('vi-VN', { maximumSignificantDigits: 15 }));
   const day = (i) => (i.date ? i.date.split('-').reverse().join('/') : i.rawDate);
   const level = (i) => { const l = i.issues.map((x) => x[0]); return l.includes('Lỗi') ? 'Lỗi' : l.includes('Cần xem') ? 'Cần xem' : l.length ? 'Lưu ý' : ''; };
   const flaggedLevel = (i) => ['Lỗi', 'Cần xem'].includes(level(i));

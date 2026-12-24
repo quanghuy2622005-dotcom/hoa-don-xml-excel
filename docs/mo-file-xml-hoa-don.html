@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cách mở file XML hóa đơn điện tử trên máy tính</title>
+<meta name="description" content="Xem số, ngày lập và tổng tiền trong XML bằng Notepad hoặc xem thành bảng. Cách xử lý file ZIP, XML bị lỗi và trường hợp chỉ nhận được PDF.">
+<link rel="canonical" href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/mo-file-xml-hoa-don.html">
+<style>
+:root{color-scheme:light dark;--bg:#f5f7f6;--card:#fff;--ink:#17211e;--soft:#56645f;--line:#d5ddda;--main:#0f5c4d;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#111715;--card:#1a2220;--ink:#e8efec;--soft:#a3b1ac;--line:#33403c;--main:#5cc4ab;--on:#08201a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Segoe UI",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 72px}h1{font-size:clamp(1.7rem,5vw,2.3rem);line-height:1.2;margin:0 0 12px}h2{font-size:1.35rem;margin:40px 0 8px}
+a{color:var(--main)}.go{display:inline-block;background:var(--main);color:var(--on);font-weight:600;padding:10px 20px;border-radius:8px;text-decoration:none;margin:8px 0}
+img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card)}
+th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}li{margin:6px 0}:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+main{overflow-wrap:anywhere}code{font-size:.94em}nav{border-top:1px solid var(--line);margin-top:36px}nav h2{margin-top:20px}
+aside{padding:14px 18px;border-left:4px solid var(--main);background:var(--card);margin:20px 0}ul,ol{padding-inline-start:1.5em}
+video{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#17332a}
+</style>
+</head>
+<body>
+<main>
+<h1>Cách mở file XML hóa đơn điện tử trên máy tính</h1>
+<p>Trên Windows, bấm chuột phải vào file <strong>.xml</strong>, chọn <em>Open with → Notepad</em>, rồi nhấn <kbd>Ctrl + F</kbd> và tìm <code>SHDon</code> để đọc số hóa đơn. Muốn xem ngày lập, người bán và số tiền thành một hàng, bạn có thể mở file bằng công cụ đọc XML ngay trong trình duyệt.</p>
+
+<h2>Chỉ cần xem vài thông tin</h2>
+<p>Notepad tiện hơn khi chỉ có một file và bạn muốn xem đúng chuỗi ký tự mà bên bán gửi. Các dấu &lt; và &gt; là một phần của XML. Chẳng hạn, trong <code>&lt;SHDon&gt;000042&lt;/SHDon&gt;</code>, số hóa đơn là <strong>000042</strong>. Giữ nguyên các số 0 khi ghi lại.</p>
+<p>Với cấu trúc XML mà công cụ đọc được, hãy tìm các thẻ dưới đây. Nếu có nhiều kết quả, xem chúng có nằm trong cùng khối <code>DLHDon</code> hay không.</p>
+<table>
+<thead><tr><th scope="col">Thông tin cần xem</th><th scope="col">Tìm trong file</th></tr></thead>
+<tbody>
+<tr><td>Ký hiệu và ngày lập</td><td><code>KHHDon</code> và <code>NLap</code> trong <code>TTChung</code></td></tr>
+<tr><td>Tên người bán</td><td>Tìm <code>NBan</code> trong <code>NDHDon</code>, rồi đọc <code>Ten</code> bên trong. <code>NMua</code> là phần người mua.</td></tr>
+<tr><td>Tổng thanh toán và loại tiền</td><td><code>TgTTTBSo</code> trong <code>TToan</code> và <code>DVTTe</code> trong <code>TTChung</code></td></tr>
+</tbody>
+</table>
+<p>Đóng file mà không lưu thay đổi. Nếu cần in đúng bố cục của bên bán, dùng bản thể hiện PDF đi kèm hoặc chức năng in trên trang của bên phát hành.</p>
+
+<h2>Xem thành bảng khi XML khó đọc</h2>
+<ol>
+<li>Mở công cụ bằng Chrome hoặc Edge. Bấm <strong>Chọn file XML, ZIP</strong> và chọn file. Có thể để XML trong ZIP.</li>
+<li>Trong <strong>Kết quả</strong>, đối chiếu cột <em>Số</em>, <em>Người bán</em>, <em>Tổng</em> và <em>Tiền tệ</em> với bản bạn đang có.</li>
+<li>Muốn xem từng mặt hàng, bấm <strong>Tải file Excel</strong> rồi mở trang <em>Hàng hóa</em>. Lọc theo người bán, ký hiệu và số hóa đơn.</li>
+</ol>
+<p><a class="go" href="./">Mở công cụ đọc XML</a></p>
+
+<h2>Nếu mở ra không thấy hóa đơn</h2>
+<ul>
+<li><strong>Chỉ có PDF hoặc ảnh.</strong> Xin thêm XML từ bên bán. Đổi đuôi file sang .xml không chuyển được dữ liệu.</li>
+<li><strong>XML bị lỗi cấu trúc.</strong> Tải lại bản gốc. Nếu mở bằng Notepad thấy nội dung trang đăng nhập, có thể bạn đã lưu nhầm trang web.</li>
+<li><strong>Không thấy thẻ DLHDon.</strong> Kiểm tra xem file có phải thông báo hay tài liệu khác trong ZIP. Nếu đúng hóa đơn nhưng mẫu khác, thử trình xem của bên phát hành.</li>
+</ul>
+<aside>Đọc được nội dung chưa xác nhận được chữ ký số hay trạng thái hóa đơn. Khi cần đối chiếu, mở <a href="https://hoadondientu.gdt.gov.vn/">cổng hóa đơn điện tử của cơ quan thuế</a> (kiểm tra liên kết ngày 25/12/2026).</aside>
+
+<h2>Xem nhanh cách mở và đọc file XML</h2>
+<video controls playsinline preload="none" width="1280" height="720" poster="video/mo-file-xml-hoa-don.jpg" aria-label="Xem nhanh cách mở và đọc file XML"><source src="video/mo-file-xml-hoa-don.mp4" type="video/mp4"></video>
+<p>Video 63 giây, có phụ đề, không có tiếng. Mọi hóa đơn trong video đều là giả.</p>
+
+<nav aria-label="Hướng dẫn liên quan">
+<h2>Đọc tiếp</h2>
+<ul>
+<li><a href="huong-dan.html">Cách dùng công cụ và ý nghĩa các cảnh báo</a></li>
+<li><a href="gop-xml-vao-excel.html">Gộp nhiều XML hoặc ZIP vào Excel</a></li>
+<li><a href="tim-hoa-don-trung.html">Tìm hóa đơn trùng</a></li>
+<li><a href="kiem-tra-tien-thue.html">Kiểm tra chênh lệch tiền thuế</a></li>
+<li><a href="bang-ke-mua-vao.html">Lập bảng kê mua vào</a></li>
+</ul>
+</nav>
+</main>
+</body>
+</html>

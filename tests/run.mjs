@@ -2,7 +2,7 @@
 // Chạy: PLAYWRIGHT=<thư mục chứa node_modules/playwright-core> node tests/run.mjs [thư mục xuất]
 import { createRequire } from 'node:module';
 import { deflateRawSync } from 'node:zlib';
-import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
@@ -52,7 +52,7 @@ const problems = [], requests = [];
 page.on('pageerror', (e) => problems.push(e.message));
 page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
 page.on('request', (r) => { if (!/^(file|blob|data):/.test(r.url())) requests.push(r.url()); });
-await page.goto(pathToFileURL(join(root, 'dist', 'index.html')).href);
+await page.goto(pathToFileURL(process.env.TEST_HTML || join(root, 'dist', 'index.html')).href);
 
 const read = (files) => page.evaluate(async (fs) => {
   const list = fs.map((f) => new File([Uint8Array.from(atob(f.b), (c) => c.charCodeAt(0))], f.n));
@@ -214,6 +214,126 @@ await test('QD8 không trừ một khoản chiết khấu hai lần', async () =
 });
 await test('QD9 phiếu xuất kho không cộng vào tổng', async () => {
   const n = await page.evaluate(async ([a, b]) => { const r = await HoaDon.readFiles([new File([a], 'a.xml'), new File([b], 'b.xml')]); return HoaDon.buildSheets(r)[0].rows.at(-1)[14].v; }, [invoice(), invoice({ form: '6', no: 2 })]); assert.equal(n, 1370000);
+});
+
+// ---- Kiểm tra các trường hợp dễ bỏ sót số tiền, chứng từ hoặc nguồn gốc ----
+await test('C1.01 cùng tệp có HDon thiếu DLHDon phải báo riêng', async () => {
+  const r = await read([F('lô.xml', invoice({ wrap: (s) => '<DS>' + s + '<HDon><MCCQT>123</MCCQT></HDon></DS>' }))]);
+  assert.equal(r.invoices.length, 1); assert.match(r.errors[0].message, /DLHDon/);
+});
+await test('C1.02 nhiều khối hàng, thuế và phí không chỉ đọc khối đầu', async () => {
+  const i = await one(invoice({ total: 1370000.3, extraT: '<DSLPhi><LPhi><TPhi>0.1</TPhi></LPhi></DSLPhi><DSLPhi><LPhi><TPhi>0.2</TPhi></LPhi></DSLPhi>' })
+    .replace('</HHDVu><HHDVu>', '</HHDVu></DSHHDVu><DSHHDVu><HHDVu>')
+    .replace('</LTSuat><LTSuat>', '</LTSuat></THTTLTSuat><THTTLTSuat><LTSuat>'));
+  assert.deepEqual([i.lines.length, i.rates.length, i.fees], [2, 2, 0.3]);
+});
+await test('C1.03 báo các trường tiền có nhiều giá trị', async () => {
+  for (const x of [invoice().replace('</TToan>', '<TgTTTBSo>10</TgTTTBSo></TToan>'), invoice().replace('</NDHDon>', '<TToan><TgTTTBSo>10</TgTTTBSo></TToan></NDHDon>')])
+    assert.match(msgs(await one(x)), /lặp.*TgTTTBSo|lặp.*TToan/);
+});
+await test('C1.04 chiết khấu đã trừ ở tiền hàng lại trừ lần nữa ở thanh toán', async () => {
+  const o = { lines: [{ q: 1, p: 100000, r: '10%' }, { k: '3', a: 10000, r: '10%' }], extraT: '<TTCKTMai>10000</TTCKTMai>' };
+  assert.deepEqual((await one(invoice(o))).issues, []);
+  assert.match(msgs(await one(invoice({ ...o, total: 89000 }))), /khác tổng thanh toán/);
+});
+await test('C1.05 ghi chú không làm tăng dung sai tiền', async () => {
+  const lines = [{ q: 1, p: 100000, r: '10%' }, ...Array(50).fill({ k: '4', n: 'Ghi chú' })];
+  assert.match(msgs(await one(invoice({ lines, total: 110040 }))), /khác tổng thanh toán/);
+});
+await test('C1.06 KCT, KKKNT khác với thuế suất không đọc được', async () => {
+  for (const r of ['KCT', 'KKKNT']) {
+    const x = invoice({ lines: [{ q: 1, p: 100000, r }] }).replace('<TgTThue>0</TgTThue>', '');
+    assert.deepEqual((await one(x.replace('<TThue>0</TThue>', ''))).issues, []);
+    assert.match(msgs(await one(x.replace('<TThue>0', '<TThue>1000').replace('<TgTTTBSo>100000', '<TgTTTBSo>101000'))), /KCT|KKKNT/);
+    assert.match(msgs(await one(x.replaceAll(r, 'ABC').replace('<TThue>0</TThue>', ''))), /ABC/);
+  }
+});
+await test('C1.07 một nhóm thiếu tiền hàng hoặc thiếu số thuế', async () => {
+  for (const tag of ['<ThTien>250000</ThTien>', '<TThue>20000</TThue>'])
+    assert.match(msgs(await one(invoice().replace('<TSuat>8%</TSuat><ThTien>250000</ThTien><TThue>20000</TThue>', (s) => s.replace(tag, '')))), /8%.*thiếu/);
+});
+await test('C1.08 ZIP hỏng số mục không được coi là đọc đủ', async () => {
+  const z = zip([['1.xml', invoice()], ['2.xml', invoice({ no: 2 })]]);
+  z.writeUInt16LE(1, z.length - 12); z.writeUInt16LE(1, z.length - 14);
+  const r = await read([F('lô.zip', z), F('tốt.xml', invoice({ no: 3 }))]);
+  assert.match(r.errors[0].message, /mục lục/i); assert.ok(r.invoices.some((i) => i.no === '3'));
+});
+await test('C1.09 tên tiếng Việt, ZIP lồng, đường dẫn trùng vẫn phân biệt nguồn', async () => {
+  const z = zip([['Tháng mười/đợt 1.ZIP', zip([['đơn.XML', invoice()], ['đơn.XML', invoice({ no: 2 })]])]]);
+  const r = await read([F('đầu vào.zip', z), F('đơn.xml', invoice({ no: 3 })), F('đơn.xml', invoice({ no: 4 }))]);
+  assert.equal(r.invoices.length, 4); assert.equal(new Set(r.invoices.map((i) => i.source)).size, 4);
+  assert.equal(r.invoices[0].source, 'đầu vào.zip › Tháng mười/đợt 1.ZIP › đơn.XML');
+});
+await test('C1.10 tên bắt đầu ._ vẫn có thể chứa hóa đơn thật trong ZIP', async () => {
+  const r = await read([F('a.zip', zip([['._đơn.xml', invoice()], ['__MACOSX/._đơn.xml', Buffer.from([0, 5, 22, 7])], ['b.xml', invoice({ no: 2 })]]))]);
+  assert.deepEqual([r.invoices.length, r.ignored, r.errors], [2, 1, []]);
+});
+await test('C1.11 UTF-16 có khoảng trắng, bảng mã lạ được báo theo từng tệp', async () => {
+  const x = ' \r\n' + invoice().replace('UTF-8', 'UTF-16');
+  for (const bytes of [Buffer.from(x, 'utf16le'), Buffer.from(x, 'utf16le').swap16()]) {
+    const r = await read([F('lạ.xml', invoice().replace('UTF-8', 'X-TEST')), F('tốt.xml', bytes)]);
+    assert.equal(r.errors.length, 1); assert.match(r.errors[0].message, /X-TEST/);
+    assert.equal(r.invoices[0].seller, 'Công ty Giả Định A');
+  }
+});
+await test('C1.12 tổng ngoại tệ không tự làm tròn từng dòng đến 6 chữ số', async () => {
+  assert.deepEqual(await page.evaluate(() => [HoaDon.sum(Array(10).fill(0.0000004)), HoaDon.sum([1.00000049, -1]), HoaDon.sum([1e15, -1e15, 1e-8])]), [0.000004, 0.00000049, 1e-8]);
+});
+await test('C1.13 cảnh báo quá 15 chữ số có nghĩa kể cả dạng số mũ', async () => {
+  for (const total of ['1.234567890123456', '1.234567890123456e2']) assert.match(msgs(await one(invoice({ total }))), /15 chữ số/);
+});
+await test('C1.14 bản gốc trùng số khác nội dung đều phải có cảnh báo thay thế', async () => {
+  const r = await read([F('a.xml', invoice()), F('b.xml', invoice({ name: 'Mẫu B' })), F('c.xml', invoice({ no: 3, ...REL(1, OF(1)) }))]);
+  assert.ok(r.invoices.every((i) => /cộng cả hai/.test(msgs(i))));
+});
+
+const fixtures = join(root, 'tests', 'fixtures');
+const examples = readdirSync(fixtures).filter((f) => /\.xml$/i.test(f)).map((f) => F(f, readFileSync(join(fixtures, f))));
+await test('C1.15 đối chiếu lô nhiều thuế suất, ngoại tệ, bán hàng, máy tính tiền và phiếu kho', async () => {
+  const r = await read(examples);
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.invoices.map((i) => i.total), [235200, -54000, 50.05, 45000, 54000, 200000, 1100.55]);
+  assert.deepEqual(r.invoices[0].rates.map((v) => [v.rate, v.tax]), [['8%', 7200], ['10%', 8000], ['KCT', null], ['KKKNT', null]]);
+  assert.deepEqual(r.invoices.flatMap((i) => i.issues.filter(([lv]) => lv !== 'Lưu ý')), []);
+  const totals = await page.evaluate((res) => HoaDon.buildSheets(res)[0].rows.slice(res.invoices.length).map((a) => [a[15].v, a[14].v]), r);
+  assert.deepEqual(totals, [['VND', 281300.55], ['USD', 50.05]]);
+});
+await test('C1.16 có chiết khấu vẫn phát hiện chuyển nhầm số tiền giữa hai nhóm thuế', async () => {
+  const x = examples.find((f) => f.name.startsWith('05-')).buffer.toString();
+  const i = await one(x.replace('<DGia>30000</DGia><ThTien>30000', '<DGia>28000</DGia><ThTien>28000')
+    .replace('<DGia>20000</DGia><ThTien>20000', '<DGia>22000</DGia><ThTien>22000'));
+  assert.match(msgs(i), /Thuế suất KCT.*Thuế suất KKKNT/);
+});
+await test('C1.17 cùng tên, không có phần mở rộng vẫn bỏ qua và tiếp tục', async () => {
+  const r = await read([F('khác', 'a'), F('khác', 'b'), F('đơn.xml', invoice())]);
+  assert.deepEqual([r.ignored, r.invoices.length], [2, 1]);
+});
+
+await test('C1.18 cùng khoản chiết khấu đã trừ ở STCKhau và bị trừ lần nữa ở tổng', async () => {
+  const x = invoice({ lines: [{ q: 1, p: 100000, a: 90000, r: '10%' }], extraT: '<TTCKTMai>10000</TTCKTMai>' })
+    .replace('</DGia>', '</DGia><STCKhau>10000</STCKhau>');
+  assert.deepEqual((await one(x)).issues, []);
+  assert.match(msgs(await one(x.replace('<TgTTTBSo>99000', '<TgTTTBSo>89000'))), /khác tổng thanh toán/);
+});
+await test('C1.19 số quá nhỏ thành 0 phải báo', async () => {
+  const i = await one(invoice({ total: '1e-500' }));
+  assert.equal(i.total, null); assert.match(msgs(i), /Không đọc được số/);
+});
+await test('C1.20 từng hóa đơn dưới 15 chữ số nhưng tổng lô vượt giới hạn Excel', async () => {
+  const f = (no, cur = 'VND') => F(no + '.xml', invoice({ no, cur, lines: [{ q: 1, p: 555555555555551, r: '0%' }] }));
+  const r = await read([f(1), f(2)]);
+  assert.match(r.invoices.map(msgs).join(' '), /Tổng lô VND.*15 chữ số/);
+  assert.deepEqual((await read([f(1), f(2, 'USD')])).invoices.map((i) => i.issues), [[], []]);
+});
+await test('C1.21 tiền lẻ không hiển thị thành số 0 trên màn hình và Excel', async () => {
+  await page.setInputFiles('#pick', [F('lẻ.xml', invoice({ no: 150, cur: 'USD', lines: [{ q: 1, p: 0.000004, r: '0%' }] }))]);
+  await page.waitForFunction(() => !document.getElementById('btnFile').disabled);
+  assert.match(await page.locator('#rows').innerText(), /0,000004/);
+  const styles = await page.evaluate(async () => {
+    const b = HoaDon.toXlsx({ invoices: [], errors: [], duplicates: [] });
+    return (await b.text()).includes('formatCode="#,##0.00######"');
+  });
+  assert.ok(styles);
 });
 
 // ---- Giao diện, tải file, đối chiếu bằng openpyxl ở check_xlsx.py ----

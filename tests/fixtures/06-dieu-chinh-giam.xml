@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Dữ liệu giả để thử công cụ. -->
+<HDon>
+  <DLHDon Id="mau">
+    <TTChung>
+      <PBan>2.1.1</PBan><THDon>Hóa đơn giá trị gia tăng (mẫu thử)</THDon><KHMSHDon>1</KHMSHDon>
+      <KHHDon>C26TAA</KHHDon><SHDon>0000106</SHDon><NLap>2026-12-16</NLap>
+      <DVTTe>VND</DVTTe><TGia>1</TGia>
+      <TTHDLQuan><TCHDon>2</TCHDon><KHMSHDCLQuan>1</KHMSHDCLQuan><KHHDCLQuan>C26TAA</KHHDCLQuan><SHDCLQuan>105</SHDCLQuan></TTHDLQuan>
+    </TTChung>
+    <NDHDon>
+      <NBan><Ten>Công ty Mẫu Văn Phòng Phẩm</Ten><MST>9900000016</MST></NBan>
+      <NMua><Ten>Công ty Mẫu Người Mua</Ten><MST>9900000030</MST></NMua>
+      <DSHHDVu>
+        <HHDVu><TChat>1</TChat><STT>1</STT><MHHDVu>HH01</MHHDVu><THHDVu>Giảm số lượng bìa mẫu</THHDVu><DVTinh>Cái</DVTinh><SLuong>-1</SLuong><DGia>50000</DGia><ThTien>-50000</ThTien><TSuat>8%</TSuat></HHDVu>
+      </DSHHDVu>
+      <TToan>
+        <THTTLTSuat>
+          <LTSuat><TSuat>8%</TSuat><ThTien>-50000</ThTien><TThue>-4000</TThue></LTSuat>
+        </THTTLTSuat>
+        <TgTCThue>-50000</TgTCThue><TgTThue>-4000</TgTThue><TgTTTBSo>-54000</TgTTTBSo>
+      </TToan>
+    </NDHDon>
+  </DLHDon>
+  <MCCQT>0000000000000000000000000000000106</MCCQT>
+  <DSCKS><NBan><Signature xmlns="http://www.w3.org/2000/09/xmldsig#"/></NBan></DSCKS>
+</HDon>
