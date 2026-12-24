@@ -1,13 +1,18 @@
-// Ghép src/ thành một file HTML duy nhất: node build.mjs
+// Mỗi công cụ là một file HTML độc lập: node build.mjs
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 const src = (n) => readFileSync(new URL('src/' + n, import.meta.url), 'utf8');
 const js = (n) => src(n).replace(/<\/script/gi, '<\\/script');
-let html = src('index.html');
-for (const [mark, text] of [['/*STYLE*/', src('style.css')], ['/*CORE*/', js('core.js')], ['/*APP*/', js('app.js')]]) {
-  if (!html.includes(mark)) throw new Error('Thiếu dấu ' + mark);
-  html = html.replace(mark, () => text);
+const core = js('core.js');
+function build(page, style, app, output) {
+  let html = src(page);
+  for (const [mark, text] of [['/*STYLE*/', src(style)], ['/*CORE*/', core], ['/*APP*/', js(app)]]) {
+    if (!html.includes(mark)) throw new Error('Thiếu dấu ' + mark);
+    html = html.replace(mark, () => text);
+  }
+  writeFileSync(new URL('docs/' + output, import.meta.url), html);
+  if (page === 'index.html') writeFileSync(new URL('dist/index.html', import.meta.url), html);
+  console.log('docs/' + output, Buffer.byteLength(html), 'byte');
 }
 mkdirSync(new URL('dist/', import.meta.url), { recursive: true });
-writeFileSync(new URL('dist/index.html', import.meta.url), html);
-writeFileSync(new URL('docs/index.html', import.meta.url), html); // bản chạy trên GitHub Pages
-console.log('dist/index.html', Buffer.byteLength(html), 'byte');
+build('index.html', 'style.css', 'app.js', 'index.html');
+build('xem.html', 'xem.css', 'xem.js', 'xem-hoa-don.html');

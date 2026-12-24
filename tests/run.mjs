@@ -355,6 +355,160 @@ await test('không lỗi trang, không gọi mạng', async () => { assert.deepE
 await test('CSP chặn được việc gửi dữ liệu ra ngoài', async () => {
   const blocked = await page.evaluate(() => fetch('https://example.com/').then(() => false, () => true)); assert.ok(blocked); assert.deepEqual(requests, []);
 });
+// ---- Xem và in XML. Mở đúng bản HTML sẽ đưa lên web. ----
+const viewer = await ctx.newPage();
+const viewErrors = [], viewNetwork = [];
+const site = 'https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/';
+viewer.on('pageerror', (e) => viewErrors.push(e.message));
+viewer.on('console', (m) => { if (m.type() === 'error') viewErrors.push(m.text()); });
+viewer.on('request', (req) => { if (!req.url().startsWith('file:')) viewNetwork.push(req.url()); });
+await viewer.goto(pathToFileURL(join(root, 'docs', 'xem-hoa-don.html')).href);
+const view = (selector) => viewer.locator(selector);
+const upload = async (files) => {
+  await viewer.setInputFiles('#pick', files);
+  await viewer.waitForFunction(() => !document.getElementById('pick').disabled);
+};
+const fits = () => viewer.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+const pdf = async (name) => {
+  const buf = await viewer.pdf({ path: join(out, name + '.pdf'), format: 'A4', preferCSSPageSize: true, printBackground: true });
+  return (buf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length;
+};
+// Chỉ thay hộp thoại chặn trình duyệt. page.pdf vẫn chạy bộ phân trang và sự kiện in thật.
+await viewer.evaluate(() => {
+  window.printCalls = [];
+  window.print = () => window.printCalls.push(document.body.classList.contains('print-all') ? 'all' : 'one');
+});
+await test('Xem 01 liên kết, mô tả, cảnh báo và CSP độc lập', async () => {
+  for (const dir of ['src', 'docs']) {
+    assert.ok(readFileSync(join(root, dir, 'index.html'), 'utf8').includes('href="' + site + 'xem-hoa-don.html"'));
+  }
+  assert.equal(await view('link[rel=canonical]').getAttribute('href'), site + 'xem-hoa-don.html');
+  assert.match(await viewer.title(), /Xem và in hóa đơn XML/);
+  assert.match(await view('meta[name=description]').getAttribute('content'), /PDF/);
+  assert.deepEqual(await view('nav a').evaluateAll((links) => links.map((a) => a.href)), [site, site + 'huong-dan.html']);
+  assert.equal(await view('meta[http-equiv]').getAttribute('content'), await page.locator('meta[http-equiv]').getAttribute('content'));
+  assert.equal(await view('script[src],link[rel=stylesheet]').count(), 0);
+  assert.match(await view('#notice').innerText(), /bản xem lại từ dữ liệu XML.*không phải bản thể hiện chính thức.*không xác thực chữ ký số hay trạng thái hóa đơn/);
+  await viewer.screenshot({ path: join(out, 'xem-mo.png'), fullPage: true });
+});
+await test('Xem 02 XML và ZIP lồng, đổi hóa đơn, báo trùng và báo lỗi', async () => {
+  await upload([F('hộp.zip', zip([['tháng 12/a.xml', invoice({ no: '0001' })], ['hỏng.xml', '<a>'],
+    ['con.zip', zip([['b.xml', invoice({ no: 2, total: 1 })]])]])), F('bản sao.xml', invoice({ no: '0001' }))]);
+  assert.equal(await view('#list option').count(), 2);
+  assert.match(await view('#exceptions').innerText(), /1 mục không đọc được.*1 bản trùng/);
+  assert.match(await view('#current').innerText(), /0001/);
+  assert.equal(await view('#current .goods tbody tr').count(), 2);
+  assert.equal(await view('#current .rates tbody tr').count(), 2);
+  assert.match(await view('#current .parties').innerText(), /Công ty Giả Định A[\s\S]*Công ty Giả Định B/);
+  assert.match(await view('article footer').innerText(), /00A1B2C3D4E5F60718293A4B5C6D7E8F90[\s\S]*tháng 12\/a.xml/);
+  assert.equal(await view('dd.grand').innerText(), '1.370.000 VND');
+  await view('#next').click();
+  assert.match(await view('#current .warnings').innerText(), /khác tổng thanh toán/);
+  assert.ok(await view('#next').isDisabled());
+  await view('#prev').click();
+  assert.ok(await view('#prev').isDisabled());
+  await view('#list').selectOption({ index: 1 });
+  assert.equal(await view('dd.grand').innerText(), '1 VND');
+});
+await test('Xem 03 dữ liệu giả chứa HTML, SVG và script chỉ hiện dạng chữ', async () => {
+  const s = '<img src=x onerror="window.injected=1"><svg onload="window.injected=2"></svg><script>window.injected=3</script>';
+  const dangerous = invoice({ name: s, lines: [{ q: 1, p: 700, r: '8%', n: s }], code: x(s) });
+  await upload([F('thử.xml', dangerous), F('test.zip', zip([['<b>file</b>.xml', invoice({ no: 2 })]]))]);
+  assert.ok((await view('#current .parties').textContent()).includes(s));
+  assert.ok((await view('#current .goods').textContent()).includes(s));
+  assert.ok((await view('#current .warnings').textContent()).includes('<img'));
+  assert.equal(await view('#current :is(img,svg,script),#list b').count(), 0);
+  assert.equal(await viewer.evaluate(() => window.injected), undefined);
+  await view('#next').click();
+  assert.ok((await view('article footer').textContent()).includes('<b>file</b>'));
+  assert.equal(await view('article b').count(), 0);
+});
+await test('Xem 04 tệp lỗi hoặc không có hóa đơn phải xóa kết quả cũ', async () => {
+  await upload([F('sai.xml', '<a/>')]);
+  assert.ok(await view('#controls').isHidden());
+  assert.equal(await view('article').count(), 0);
+  assert.match(await view('#messages').innerText(), /DLHDon/);
+});
+await test('Xem 05 điện thoại 390px, sáng tối, thuế đặc biệt, chiết khấu và ngoại tệ', async () => {
+  await viewer.setViewportSize({ width: 390, height: 844 });
+  await upload(examples);
+  assert.ok(await fits());
+  assert.match(await view('.goods').innerText(), /Chiết khấu[\s\S]*Khuyến mại[\s\S]*Ghi chú/);
+  assert.match(await view('.rates').innerText(), /KCT[\s\S]*KKKNT/);
+  await viewer.screenshot({ path: join(out, 'xem-dien-thoai.png'), fullPage: true });
+  await viewer.emulateMedia({ colorScheme: 'dark' });
+  await view('#list').selectOption({ index: 2 });
+  assert.equal(await view('dd.grand').innerText(), '50,05 USD');
+  assert.match(await view('article footer').innerText(), /25.400/);
+  assert.ok(await fits());
+  await viewer.screenshot({ path: join(out, 'xem-toi.png'), fullPage: true });
+});
+await test('Xem 06 khi in từ giao diện tối, nền trắng và tiêu đề bảng lặp', async () => {
+  await viewer.emulateMedia({ media: 'print', colorScheme: 'dark' });
+  const css = await viewer.evaluate(() => ['body', 'article', 'thead', '.print-notice', '.screen'].map((s) => {
+    const st = getComputedStyle(document.querySelector(s)); return [st.backgroundColor, st.display];
+  }));
+  assert.equal(css[0][0], 'rgb(255, 255, 255)'); assert.equal(css[1][0], css[0][0]);
+  assert.equal(css[2][1], 'table-header-group'); assert.notEqual(css[3][1], 'none'); assert.equal(css[4][1], 'none');
+  assert.equal(await view('.print-notice').innerText(), await view('#notice').textContent());
+  await viewer.emulateMedia({ media: null, colorScheme: 'dark' });
+});
+await test('Xem 07 in riêng và in cả lô, một hóa đơn mỗi trang A4', async () => {
+  const sample = (file) => F(file, readFileSync(join(root, 'mau-thu', file)));
+  await upload([sample('01-binh-thuong.xml'), sample('02-cong-sai-tong.xml'), examples.find((f) => f.name.startsWith('05-'))]);
+  await view('#next').click();
+  await view('#printOne').click();
+  assert.equal(await viewer.evaluate(() => window.printCalls.at(-1)), 'one');
+  assert.match(await view('.identity').innerText(), /102/);
+  assert.equal(await pdf('xem-rieng'), 1);
+  await view('#printAll').click();
+  await viewer.waitForFunction(() => window.printCalls.at(-1) === 'all');
+  assert.equal(await view('#batch article').count(), 3);
+  assert.equal(await pdf('xem-ca-lo'), 3);
+  await viewer.waitForFunction(() => !document.querySelector('#batch article'));
+  assert.match(await view('.identity').innerText(), /102/);
+  await view('#printOne').click();
+  assert.equal(await viewer.evaluate(() => window.printCalls.join()), 'one,all,one');
+});
+await test('Xem 08 bảng dài, tên hàng dài, giữ đủ dòng và phân trang A4', async () => {
+  await viewer.emulateMedia({ media: null, colorScheme: 'light' });
+  const lines = Array.from({ length: 86 }, (_, k) => ({
+    n: 'Mục ' + (k + 1) + ' · ' + (k % 11 === 0 ? 'Bộ hồ sơ đóng quyển kèm phụ lục, mã ' + 'ABC123'.repeat(12) : 'Giấy in A4'),
+    q: k + 1, p: 25000, r: k % 2 ? '10%' : '8%',
+  }));
+  await upload([F('dài.xml', invoice({ no: '0042', sell: '9900000016', buy: '9900000030', name: 'Công ty Mẫu Văn Phòng Phẩm', lines }))]);
+  assert.ok(await fits());
+  await viewer.setViewportSize({ width: 1200, height: 900 });
+  assert.equal(await view('.goods tbody tr').count(), 86);
+  assert.ok(await pdf('xem-nhieu-trang') >= 3);
+  await upload([examples.find((f) => f.name.startsWith('05-'))]);
+  await viewer.screenshot({ path: join(out, 'xem-sang.png'), fullPage: true });
+});
+await test('Xem 09 lô 300 hóa đơn, chỉ dựng bản đang xem, chuẩn bị in không khóa trang', async () => {
+  const z = zip(Array.from({ length: 300 }, (_, k) => [k + '.xml', invoice({ no: k + 1, sell: '9900000016', buy: '9900000030' })]));
+  const start = Date.now();
+  await upload([F('300.zip', z)]);
+  assert.equal(await view('#list option').count(), 300);
+  assert.equal(await view('article').count(), 1);
+  await view('#list').selectOption({ index: 299 });
+  assert.match(await view('.identity').innerText(), /Số 300/);
+  await view('#printAll').click();
+  await viewer.waitForFunction(() => window.printCalls.at(-1) === 'all', null, { timeout: 10000 });
+  assert.equal(await view('#batch article').count(), 300);
+  const seconds = (Date.now() - start) / 1000;
+  console.log('  Xem 300 hóa đơn và chuẩn bị in: ' + seconds.toFixed(2) + ' giây');
+  assert.ok(seconds < 10);
+  assert.equal(await pdf('xem-300'), 300);
+  await viewer.waitForFunction(() => !document.querySelector('#batch article'));
+  await view('#prev').click();
+  assert.match(await view('.identity').innerText(), /Số 299/);
+  console.log('  Đã xuất 300 trang A4, tổng thời gian: ' + ((Date.now() - start) / 1000).toFixed(2) + ' giây');
+});
+await test('Xem 10 không lỗi trang, không gửi tệp qua mạng', async () => {
+  assert.deepEqual(viewErrors, []); assert.deepEqual(viewNetwork, []);
+  assert.ok(await viewer.evaluate(() => fetch('https://example.com/').then(() => false, () => true)));
+  assert.deepEqual(viewNetwork, []);
+});
 await browser.close();
 console.log(`${pass} đạt, ${fail} trượt`);
 process.exit(fail ? 1 : 0);

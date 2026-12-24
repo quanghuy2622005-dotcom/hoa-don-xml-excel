@@ -6,6 +6,8 @@
 
 **[Dùng ngay trên web](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/)** hoặc **[tải bản mới nhất](https://github.com/quanghuy2622005-dotcom/hoa-don-xml-excel/releases/latest/download/gop-hoa-don-xml.html)** (một file HTML) rồi mở bằng Chrome hoặc Edge, chọn các file XML, ZIP hoặc cả thư mục, rồi bấm **Tải file Excel**. Không cần cài đặt, dùng được khi ngắt mạng. Thư mục `mau-thu/` có bốn hóa đơn giả để thử.
 
+Chỉ cần đọc hoặc in vài hóa đơn? Dùng trang **[Xem và in hóa đơn XML](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/xem-hoa-don.html)**: mở XML hoặc ZIP, xem dạng dễ đọc, in A4 hoặc lưu PDF.
+
 ## Hướng dẫn theo việc cần làm
 Mỗi trang có video khoảng một phút, kèm cách làm không cần công cụ này.
 - [Mở file XML hóa đơn](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/mo-file-xml-hoa-don.html)

@@ -628,5 +628,5 @@
     ].concat(sheets.map((s, i) => ['xl/worksheets/sheet' + (i + 1) + '.xml', sheetXml(s)])));
   }
 
-  root.HoaDon = { readFiles, parseInvoices, decodeXml, taxCodeState, num, rate, sum, counted, dedupe, toXlsx, buildSheets, crc32, LIMITS };
+  root.HoaDon = { readFiles, parseInvoices, decodeXml, taxCodeState, num, rate, sum, counted, dedupe, toXlsx, buildSheets, crc32, LIMITS, KIND };
 })(typeof window !== 'undefined' ? window : globalThis);
