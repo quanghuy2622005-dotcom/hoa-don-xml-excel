@@ -1,0 +1,227 @@
+// Kiểm thử trang đối chiếu trong Edge, dữ liệu giả hoàn toàn.
+// Chạy: PLAYWRIGHT=<thư mục chứa node_modules/playwright-core> node tests/doi-chieu.mjs [thư mục có bộ lớn do tests/doi_chieu.py tạo]
+import { createRequire } from 'node:module';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve, dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import assert from 'node:assert/strict';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const big = process.argv[2] && resolve(process.argv[2]);
+const { chromium } = createRequire(join(resolve(process.env.PLAYWRIGHT || root), 'x.js'))('playwright-core');
+const A = '0100109106', B = '0301234560', C = '0109999991';
+const xml = (o = {}) => {
+  const c = { no: 1, sell: A, buy: B, serial: 'C26TAA', form: '1', cur: 'VND', date: '2026-12-01', net: 1000000, tax: 100000, total: 1100000, rel: '', extra: '', ...o };
+  const tag = (n, v) => (v === null ? '' : `<${n}>${v}</${n}>`);
+  return `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHMSHDon>${c.form}</KHMSHDon><KHHDon>${c.serial}</KHHDon><SHDon>${c.no}</SHDon><NLap>${c.date}</NLap><DVTTe>${c.cur}</DVTTe>${c.rel}</TTChung><NDHDon><NBan><Ten>Công ty Giả</Ten><MST>${c.sell}</MST></NBan><NMua><Ten>Bên mua giả</Ten><MST>${c.buy}</MST></NMua><DSHHDVu><HHDVu><TChat>1</TChat><THHDVu>Hàng ${c.extra}</THHDVu><ThTien>${c.net ?? c.total}</ThTien></HHDVu></DSHHDVu><TToan>${tag('TgTCThue', c.net)}${tag('TgTThue', c.tax)}${tag('TgTTTBSo', c.total)}</TToan></NDHDon></DLHDon></HDon>`;
+};
+const F = (name, body) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(body) });
+const X = (...list) => list.map((o, i) => F((o.file || 'hd' + (i + 1)) + '.xml', xml(o)));
+const HEAD = 'Số hóa đơn;Mã số thuế;Ký hiệu;Ngày hóa đơn;Tiền chưa thuế;Tiền thuế;Tổng tiền';
+const so = (rows, head = HEAD, name = 'so.csv') => F(name, '\uFEFF' + [head, ...rows].join('\r\n'));
+const good = `1;${A};C26TAA;01/12/2026;1.000.000;100.000;1.100.000`;
+
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1200, height: 900 } });
+const page = await ctx.newPage();
+const problems = [], requests = [];
+page.on('pageerror', (e) => problems.push(e.message));
+page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+page.on('request', (r) => { if (!/^(file|blob|data):/.test(r.url())) requests.push(r.url()); });
+const url = pathToFileURL(process.env.TEST_HTML || join(root, 'docs', 'doi-chieu-so.html')).href;
+
+async function load(left, right, { mode = 'seller', set = {}, press = true } = {}) {
+  await page.goto(url);
+  await page.selectOption('#mode', mode);
+  for (const [id, files] of [['left', left], ['right', right]]) {
+    await page.setInputFiles('#' + id, files);
+    await page.waitForFunction((k) => { const t = document.querySelector(k + ' .info').textContent; return t && !t.startsWith('Đang'); }, id === 'left' ? '#a' : '#b', { timeout: 60000 });
+  }
+  for (const [k, v] of Object.entries(set)) await page.locator(`${v.side || '#b'} [data-key=${k}]`).evaluate((el, x) => {
+    el.value = el.tagName === 'SELECT' && !Array.from(el.options).some((o) => o.value === x) ? Array.from(el.options).find((o) => o.textContent.endsWith(x)).value : x;
+    el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+  }, v.value ?? v);
+  if (press) await page.click('#compare');
+}
+const NAMES = { ok: 'Khớp', diff: 'Lệch tiền', left: 'Chỉ có ở hóa đơn', right: 'Chỉ có trong sổ', unsure: 'Không chắc', none: 'Không có số hóa đơn', skip: 'Không đem so' };
+async function groups() {
+  const text = await page.locator('#status').innerText();
+  assert.ok(!(await page.locator('#results').isHidden()), text);
+  const out = {};
+  for (const b of await page.locator('#groups button').all()) { const n = +(await b.innerText()).match(/[\d.]+$/)[0].replace(/\./g, ''); if (n) out[await b.getAttribute('data-group')] = n; }
+  return out;
+}
+async function rows(g) {
+  await page.click(`#groups button[data-group=${g}]`);
+  return page.locator('#output tbody tr').evaluateAll((l) => l.map((r) => Object.fromEntries(Array.from(r.cells, (c) => [c.dataset.label, c.textContent]))));
+}
+const run = async (...a) => { await load(...a); return groups(); };
+
+let pass = 0, fail = 0;
+async function test(name, fn) { try { await fn(); pass++; } catch (e) { fail++; console.log('TRƯỢT ' + name + '\n  ' + String(e.message).split('\n').slice(0, 14).join('\n  ')); } }
+
+await test('DC01 khớp, lệch, thiếu mỗi bên, dòng tổng', async () => {
+  const g = await run(X({}, { no: 2 }, { no: 3 }), so([good, `2;${A};C26TAA;01/12/2026;1.000.000;90.000;1.090.000`, `9;${A};C26TAA;01/12/2026;5;1;6`, ';;;Tổng cộng;2.000.005;190.001;2.190.006']));
+  assert.deepEqual(g, { diff: 1, left: 1, right: 1, none: 1, ok: 1 });
+  const d = (await rows('diff'))[0];
+  assert.equal(d['Tiền thuế'], 'HĐ 100.000\nSổ 90.000\nLệch 10.000');
+  assert.equal(d['Chưa thuế'], '1.000.000'); assert.equal(d['Dòng sổ'], '3'); assert.equal(d['Hóa đơn'], 'hd2.xml');
+  assert.match(await page.locator('#audit').innerText(), /Hóa đơn: 3 bản = 1 lệch tiền \+ 1 chỉ có ở hóa đơn \+ 1 khớp\.\s+Sổ: 4 dòng = /);
+});
+await test('DC02 bỏ số 0 đầu, dấu gạch, khoảng trắng, MST mất số 0', async () => {
+  const g = await run(X({ no: '00000012' }, { no: 13, sell: A + '-001' }, { no: '0014' }), so([
+    `12;0100 109 106;1C26TAA;01/12/2026;1000000;100000;1100000`, `0013;${A}001;c26taa;2026-12-01;1 000 000;100.000 đ;1.100.000 VNĐ`, `14;100109106;C26TAA;1/12/2026;1000000;100000;1100000`]));
+  assert.deepEqual(g, { ok: 3 });
+  assert.match((await rows('ok'))[2]['Ghi chú'], /MST thiếu số 0 đầu/);
+});
+await test('DC03 gộp nhiều dòng sổ rồi mới so, cảnh báo ghi lặp', async () => {
+  const g = await run(X({}, { no: 2 }), so([`1;${A};C26TAA;;600.000;60.000;660.000`, `1;${A};C26TAA;;400.000;40.000;440.000`, good.replace('1;', '2;'), good.replace('1;', '2;')]));
+  assert.deepEqual(g, { diff: 1, ok: 1 });
+  assert.match((await rows('ok'))[0]['Ghi chú'], /Sổ gộp 2 dòng/);
+  assert.match((await rows('diff'))[0]['Ghi chú'], /2 dòng sổ đều ghi tổng thanh toán bằng đúng hóa đơn, có thể ghi lặp/);
+});
+await test('DC04 cùng số cùng MST, khác ký hiệu', async () => {
+  const two = X({}, { serial: 'C26TBB', total: 1200000 });
+  assert.deepEqual(await run(two, so([good, good.replace('TAA', 'TBB').replace('1.100.000', '1.200.000')])), { ok: 2 });
+  assert.deepEqual(await run(X({}), so([good.replace('TAA', 'TBB')])), { unsure: 1 });
+  const g = await run(two, so([`1;${A};;01/12/2026;1.000.000;100.000;1.100.000`]));
+  assert.deepEqual(g, { unsure: 1 });
+  assert.match((await rows('unsure'))[0]['Ghi chú'], /2 hóa đơn cùng số và MST, thiếu ký hiệu/);
+});
+await test('DC05 thiếu MST không tự ghép, MST khác nhau được gợi ý', async () => {
+  const g = await run(X({}, { no: 2 }, { no: 5 }), so([good.replace(A, ''), good.replace('1;', '2;').replace(A, C), good.replace('1;', '77;').replace(A, '')]));
+  assert.deepEqual(g, { unsure: 1, left: 2, right: 2 });
+  assert.match((await rows('unsure'))[0]['Ghi chú'], /thiếu MST để ghép chắc, tiền bằng nhau/);
+  assert.match((await rows('left')).map((r) => r['Ghi chú']).join(), /Gần giống dòng sổ 3: cùng số, cùng tiền, khác MST/);
+  assert.match((await rows('right')).map((r) => r['Ghi chú']).join(), /bên kia không có số này/);
+});
+await test('DC06 gõ sai số hóa đơn được gợi ý', async () => {
+  const g = await run(X({ no: 1234 }), so([good.replace('1;', '1243;')]));
+  assert.deepEqual(g, { left: 1, right: 1 });
+  assert.match((await rows('left'))[0]['Ghi chú'], /Gần giống dòng sổ 2: cùng MST, cùng tiền, khác số/);
+  assert.match((await rows('right'))[0]['Ghi chú'], /Gần giống hóa đơn hd1\.xml \(số 1234\)/);
+});
+await test('DC07 bản trùng, phiếu kho, ngoại tệ, bản gốc bị thay thế không cộng', async () => {
+  const rel = '<TTHDLQuan><TCHDon>1</TCHDon><KHMSHDCLQuan>1</KHMSHDCLQuan><KHHDCLQuan>C26TAA</KHHDCLQuan><SHDCLQuan>5</SHDCLQuan></TTHDLQuan>';
+  const g = await run(X({}, {}, { no: 3, form: 6 }, { no: 4, cur: 'USD' }, { no: 5 }, { no: 6, rel }), so([good, good.replace('1;', '4;'), good.replace('1;', '5;'), good.replace('1;', '6;')]));
+  assert.deepEqual(g, { unsure: 2, skip: 4, ok: 2 });
+  assert.match((await rows('unsure')).map((r) => r['Ghi chú']).join(), /Ngoại tệ USD.*Hóa đơn gốc đã bị thay thế/);
+  assert.match((await rows('skip')).map((r) => r['Ghi chú']).join(), /Bản trùng của hd1\.xml/);
+});
+await test('DC08 hai XML cùng số khác nội dung vào Không chắc', async () => {
+  assert.deepEqual(await run(X({}, { total: 1100001, extra: 'khác' }), so([good])), { unsure: 1 });
+});
+await test('DC09 bán ra: so MST người mua, thiếu MST thì ghép theo số và ký hiệu', async () => {
+  const g = await run(X({}, { no: 2, buy: '' }, { no: 3, buy: '' }), so([good.replace(A, B), good.replace('1;', '2;').replace(A, ''), good.replace('1;', '3;').replace(A, '').replace('C26TAA', '')]), { mode: 'buyer' });
+  assert.deepEqual(g, { unsure: 1, ok: 2 });
+  assert.match((await rows('ok')).map((r) => r['Ghi chú']).join(), /Thiếu MST, ghép theo số và ký hiệu/);
+  // Cùng dữ liệu ở chiều mua vào thì không được ghép như vậy.
+  assert.deepEqual(await run(X({ no: 2, sell: '' }), so([good.replace('1;', '2;').replace(A, '')])), { unsure: 1 });
+});
+await test('DC10 khác năm và không có ký hiệu thì không coi là khớp', async () => {
+  const noSerial = 'Số hóa đơn;MST;Ngày;Tổng tiền';
+  assert.deepEqual(await run(X({}), so([`1;${A};01/12/2025;1.100.000`], noSerial)), { unsure: 1 });
+  assert.deepEqual(await run(X({}), so([`1;${A};15/12/2026;1.100.000`], noSerial)), { ok: 1 });
+  assert.match((await rows('ok'))[0]['Ghi chú'], /Ngày trong sổ khác ngày lập: 15\/12\/2026/);
+});
+await test('DC11 kiểu số nước ngoài tự nhận, chữ không đọc được không thành 0', async () => {
+  assert.deepEqual(await run(X({}), so([`1;${A};C26TAA;01/12/2026;1,000,000;100,000;1,100,000.00`])), { ok: 1 });
+  assert.equal(await page.locator('#b [data-key=decimal]').inputValue(), 'en');
+  assert.deepEqual(await run(X({}), so([good.replace('100.000', 'một trăm')])), { unsure: 1 });
+  assert.match((await rows('unsure'))[0]['Ghi chú'], /tiền thuế không đọc được: một trăm/);
+  assert.deepEqual(await run(X({}), so([good.replace(';100.000;', ';;')])), { unsure: 1 });
+  assert.match((await rows('unsure'))[0]['Ghi chú'], /Sổ không có tiền thuế/);
+});
+await test('DC12 hóa đơn bán hàng không tách thuế', async () => {
+  const f = X({ form: 2, net: null, tax: null, total: 500000 });
+  assert.deepEqual(await run(f, so([`1;${A};C26TAA;01/12/2026;500.000;0;500.000`])), { ok: 1 });
+  assert.deepEqual(await run(f, so([`1;${A};C26TAA;01/12/2026;500.000;50.000;500.000`])), { unsure: 1 });
+});
+await test('DC13 tên có chữ Tổng công ty không bị coi là dòng tổng', async () => {
+  const head = 'Diễn giải;Số hóa đơn;MST;Tổng tiền';
+  const g = await run(X({}, { no: 2 }), so([`Mua của Tổng công ty Giả;1;${A};1.100.000`, `Tổng công ty Giả;2;;1.100.000`, `Tổng cộng;2;;2.200.000`, `Cộng phát sinh;;;2.200.000`], head));
+  assert.deepEqual(g, { unsure: 1, none: 2, ok: 1 });
+});
+await test('DC14 hai bên đều là bảng, tiêu đề ở giữa, trạng thái hủy, ngoại tệ', async () => {
+  const left = so(['BẢNG KÊ HÓA ĐƠN;;;;', 'Từ ngày 01/12/2026;;;;', 'STT;Ký hiệu hóa đơn;Số hóa đơn;MST người bán;Tổng tiền thanh toán;Đơn vị tiền tệ;Trạng thái hóa đơn',
+    `1;C26TAA;1;${A};1100000;VND;Hóa đơn mới`, `2;C26TAA;2;${A};1100000;VND;Hóa đơn đã bị hủy`, `3;C26TAA;3;${A};100;USD;Hóa đơn mới`, `4;C26TAA;4;${A};1100000;VND;Hóa đơn thay thế`], 'CÔNG TY GIẢ;;;;', 'bang.csv');
+  const g = await run([left], so([good, good.replace('1;', '2;'), good.replace('1;', '4;')]));
+  assert.equal(await page.locator('#a [data-key=header]').inputValue(), '4');
+  assert.deepEqual(g, { unsure: 1, skip: 2, ok: 2 });
+  assert.match((await rows('ok'))[0]['Hóa đơn'], /bang\.csv, dòng 5/);
+});
+await test('DC15 số hóa đơn có chữ, dòng thiếu số không mất', async () => {
+  const g = await run(X({}), so([good, good.replace('1;', 'HD-7;'), good.replace('1;', ';'), good.replace('1;', 'không số;')]));
+  assert.deepEqual(g, { unsure: 1, none: 2, ok: 1 });
+});
+await test('DC16 chặn chọn thiếu cột, trùng cột, đổi cột thì xóa kết quả cũ', async () => {
+  await load(X({}), so([good]), { set: { no: '' } });
+  assert.match(await page.locator('#status').innerText(), /Chọn cột Số hóa đơn ở bên sổ/);
+  await load(X({}), so([good]), { set: { tax: 'Tổng tiền' } });
+  assert.match(await page.locator('#status').innerText(), /một cột đang được chọn cho hai mục/);
+  assert.deepEqual(await run(X({}), so([good])), { ok: 1 });
+  await page.selectOption('#b [data-key=tax]', '');
+  assert.ok(await page.locator('#results').isHidden()); assert.ok(await page.locator('#save').isHidden());
+});
+await test('DC17 không có cột MST: nói rõ và không coi là khớp', async () => {
+  assert.deepEqual(await run(X({}, { no: 2, sell: C }), so(['1;1.100.000', '3;5'], 'Số hóa đơn;Tổng tiền')), { left: 1, right: 1, unsure: 1 });
+  assert.match(await page.locator('#status').innerText(), /không có cột MST/);
+});
+await test('DC18 chữ trong sổ không thành mã HTML, .xls cũ được báo', async () => {
+  await run(X({}), so([good.replace('1;', '<img src=x onerror=alert(1)>8;')]));
+  assert.equal(await page.locator('#output img').count(), 0);
+  await page.setInputFiles('#right', [F('cu.xls', 'x')]);
+  await page.waitForFunction(() => /định dạng \.xls cũ/.test(document.querySelector('#b .info').textContent));
+  assert.ok(await page.locator('#compare').isDisabled());
+});
+await test('DC19 XML hỏng được báo bên cạnh kết quả', async () => {
+  await run([...X({}), F('hong.xml', '<a>')], so([good]));
+  assert.match(await page.locator('#audit').innerText(), /Còn 1 mục XML không đọc được/);
+});
+await test('DC22 dữ liệu giả ra đủ các nhóm, chọn tệp riêng thì thay', async () => {
+  await page.goto(url); await page.click('#demo'); await page.waitForSelector('#results:not([hidden])');
+  assert.deepEqual(await groups(), { diff: 1, left: 2, right: 1, unsure: 1, none: 1, ok: 1 });
+  assert.match((await rows('right'))[0]['Ghi chú'], /Gần giống hóa đơn giả-8\.xml \(số 8\)/);
+  await page.setInputFiles('#left', X({ no: 1 }));
+  await page.waitForFunction(() => /^1 hóa đơn/.test(document.querySelector('#a .info').textContent));
+  assert.equal(await page.locator('#b .setup').innerText(), ''); assert.ok(await page.locator('#compare').isDisabled());
+  await page.setInputFiles('#right', [so([good])]);
+  await page.waitForFunction(() => !document.getElementById('compare').disabled); await page.click('#compare');
+  assert.ok(await page.locator('#demoNote').isHidden()); assert.deepEqual(await groups(), { ok: 1 });
+});
+if (big && existsSync(join(big, 'mong-doi.json'))) {
+  const want = JSON.parse(readFileSync(join(big, 'mong-doi.json'), 'utf8'));
+  await test('DC20 ngày hệ 1904, chữ nhiều kiểu, ô gộp, dòng ẩn, công thức chưa tính, ô lỗi', async () => {
+    const g = await run(X(...[1, 2, 3, 4, 5, 6].map((no) => ({ no }))), [join(big, 'kho.xlsx')]);
+    assert.equal(await page.locator('#b [data-key=sheet] option:checked').innerText(), 'Sheet');
+    assert.deepEqual(g, { left: 1, unsure: 2, none: 1, ok: 3 });
+    const ok = await rows('ok');
+    assert.deepEqual(ok.map((r) => r['Dòng sổ']), ['2', '3\n4', '7']);
+    assert.ok(ok.every((r) => r['Ngày'] === '01/12/2026'), JSON.stringify(ok));
+    const why = (await rows('unsure')).map((r) => r['Ghi chú']);
+    assert.match(why[0], /công thức chưa có giá trị/); assert.match(why[1], /lỗi excel #N\/A/i);
+    assert.match(await page.locator('#b .info').innerText(), /1 công thức chưa có giá trị lưu sẵn/);
+  });
+  if (existsSync(join(big, 'mat-khau.xlsx'))) await test('DC21 sổ có mật khẩu được báo rõ', async () => {
+    await load(X({}), [join(big, 'mat-khau.xlsx')], { press: false });
+    assert.match(await page.locator('#b .info').innerText(), /mật khẩu.*Lưu dưới dạng/);
+    assert.ok(await page.locator('#compare').isDisabled());
+  });
+  for (const name of want.so) await test('Bộ lớn, sổ ' + name, async () => {
+    await load([join(big, 'hoa-don.zip')], [join(big, name)], { press: false });
+    const t = Date.now(); await page.click('#compare');
+    const g = await groups(); const s = (Date.now() - t) / 1000;
+    assert.deepEqual(g, want.nhom); assert.ok(s < 10, s + ' giây');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#save')]);
+    await dl.saveAs(join(big, 'ket-qua-' + name + '.xlsx'));
+    console.log('  ' + name + ': ' + s.toFixed(1) + ' giây ' + JSON.stringify(g));
+  });
+}
+await test('không gửi yêu cầu mạng, không lỗi trang, CSP giống trang chính', async () => {
+  assert.deepEqual(requests, []); assert.deepEqual(problems, []);
+  const csp = /Content-Security-Policy" content="([^"]+)"/;
+  assert.equal(readFileSync(join(root, 'docs', 'doi-chieu-so.html'), 'utf8').match(csp)[1], readFileSync(join(root, 'docs', 'index.html'), 'utf8').match(csp)[1]);
+});
+await browser.close();
+console.log(pass + ' đạt, ' + fail + ' trượt');
+process.exitCode = fail ? 1 : 0;

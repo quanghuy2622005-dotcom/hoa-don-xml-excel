@@ -168,7 +168,7 @@ article footer { border-top:1px solid var(--line); padding-top:12px }
     <nav aria-label="Liên kết">
       <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/">← Gộp XML thành Excel</a>
       <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/huong-dan.html">Hướng dẫn và cảnh báo</a>
-    </nav>
+    <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/doi-chieu-so.html">Đối chiếu với sổ kế toán</a></nav>
     <header>
       <h1>Xem và in hóa đơn XML</h1>
       <p>Mở một hoặc nhiều hóa đơn để kiểm tra, in trên giấy A4 hoặc lưu thành PDF.</p>
@@ -593,6 +593,7 @@ article footer { border-top:1px solid var(--line); padding-top:12px }
     }
   }
   const counted = (i) => i.form !== '6';
+  const flagged = (i) => i.issues.some(([lv]) => lv === 'Lỗi' || lv === 'Cần xem');
 
   function currencyGroups(invoices) {
     const groups = new Map();
@@ -810,8 +811,29 @@ article footer { border-top:1px solid var(--line); padding-top:12px }
     const main = inv.map((i, k) => [Q(k + 1), status(i), D(i), T(i.form), T(i.serial), T(i.no), T(i.sellerTax), T(i.seller), T(i.buyerTax), T(i.buyer),
       M(i.net), M(i.tax), M(i.discount), M(i.fees || null), M(i.total), T(i.currency || 'Chưa rõ'), Q(i.fx), T(i.pay), T(i.code), T(i.relNo), T(i.issues.map((x) => x[1]).join(' | ')), T(i.source), T(REL[i.relKind] || i.relKind), M(i.other), T(i.version)]);
     // Mỗi loại tiền một dòng tổng, không cộng lẫn VND với ngoại tệ.
-    const sums = currencyGroups(inv);
-    const totals = Array.from(sums, ([c, list]) => { const s = { net: sum(list.map((i) => i.net)), tax: sum(list.map((i) => i.tax)), total: sum(list.map((i) => i.total)) }, r = new Array(25).fill(null); r[7] = cell('CỘNG MỌI HÓA ĐƠN ĐÃ NHẬP, ' + c, S.bold); r[10] = B(s.net); r[11] = B(s.tax); r[14] = B(s.total); r[15] = cell(c, S.bold); return r; });
+    const totals = [], sellers = [];
+    const amounts = (list) => ['net', 'tax', 'total'].map((key) => sum(list.map((i) => i[key])));
+    for (const [currency, list] of currencyGroups(inv)) {
+      const row = new Array(25).fill(null);
+      row[7] = cell('CỘNG MỌI HÓA ĐƠN ĐÃ NHẬP, ' + currency, S.bold);
+      [row[10], row[11], row[14]] = amounts(list).map(B);
+      row[15] = cell(currency, S.bold);
+      totals.push(row);
+
+      // Thiếu MST thì giữ từng hóa đơn riêng, kể cả khi trùng tên người bán.
+      const groups = new Map();
+      for (const i of list) {
+        const key = i.sellerTax.replace(/[\s-]/g, '') || i;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(i);
+      }
+      for (const [key, group] of groups) {
+        const first = group[0], missing = typeof key !== 'string';
+        const name = group.find((i) => i.seller)?.seller;
+        sellers.push([T(missing ? 'Thiếu MST' : first.sellerTax), T(name), T(currency), Q(group.length),
+          ...amounts(group).map(M), Q(group.filter(flagged).length), T(missing ? first.source : '')]);
+      }
+    }
     const lines = [], rates = [], issues = [];
     for (const i of inv) {
       for (const l of i.lines) lines.push([D(i), T(i.serial), T(i.no), T(i.sellerTax), T(i.seller), T(l.stt), T(KIND[l.kind] || l.kind), T(l.sku), T(l.name), T(l.unit), Q(l.qty), Q(l.price), M(l.disc), M(l.amount), T(l.rate), T(i.currency)]);
@@ -821,10 +843,12 @@ article footer { border-top:1px solid var(--line); padding-top:12px }
     for (const e of res.errors) issues.push([cell('Không đọc được', S.error), null, null, null, T(e.message), T(e.source)]);
     for (const d of res.duplicates) issues.push([T('Đã bỏ bản trùng'), null, T(d.no), null, T((d.partial ? 'Cùng nội dung nhưng thiếu chữ ký hoặc mã CQT, đã giữ file ' : 'Giống hệt file ') + d.first), T(d.source)]);
     return [
-      { name: 'Hóa đơn', filterRows: main.length, rows: main.concat(totals), cols: [['TT', 6], ['Tình trạng', 15], ['Ngày lập', 12], ['Mẫu số', 8], ['Ký hiệu', 11], ['Số HĐ', 11], ['MST người bán', 16], ['Người bán', 38], ['MST người mua', 16], ['Người mua', 38], ['Tiền chưa thuế', 17], ['Tiền thuế', 15], ['Chiết khấu TM', 15], ['Phí', 12], ['Tổng thanh toán', 17], ['Tiền tệ', 8], ['Tỷ giá', 10], ['Hình thức TT', 14], ['Mã CQT', 38], ['HĐ liên quan', 20], ['Chi tiết cảnh báo', 60], ['File gốc', 40], ['Loại quan hệ', 22], ['Giảm trừ khác', 15], ['Phiên bản XML', 12]] },
+      // Hàng trống ngăn Excel tự kéo dòng tổng vào vùng lọc và PivotTable.
+      { name: 'Hóa đơn', filterRows: main.length, rows: totals.length ? main.concat([[]], totals) : main, cols: [['TT', 6], ['Tình trạng', 15], ['Ngày lập', 12], ['Mẫu số', 8], ['Ký hiệu', 11], ['Số HĐ', 11], ['MST người bán', 16], ['Người bán', 38], ['MST người mua', 16], ['Người mua', 38], ['Tiền chưa thuế', 17], ['Tiền thuế', 15], ['Chiết khấu TM', 15], ['Phí', 12], ['Tổng thanh toán', 17], ['Tiền tệ', 8], ['Tỷ giá', 10], ['Hình thức TT', 14], ['Mã CQT', 38], ['HĐ liên quan', 20], ['Chi tiết cảnh báo', 60], ['File gốc', 40], ['Loại quan hệ', 22], ['Giảm trừ khác', 15], ['Phiên bản XML', 12]] },
       { name: 'Hàng hóa', filterRows: lines.length, rows: lines, cols: [['Ngày lập', 12], ['Ký hiệu', 11], ['Số HĐ', 11], ['MST người bán', 16], ['Người bán', 34], ['STT', 6], ['Tính chất', 18], ['Mã hàng', 14], ['Tên hàng hóa, dịch vụ', 48], ['ĐVT', 9], ['Số lượng', 12], ['Đơn giá', 15], ['Chiết khấu', 14], ['Thành tiền', 17], ['Thuế suất', 10], ['Tiền tệ', 8]] },
       { name: 'Theo thuế suất', filterRows: rates.length, rows: rates, cols: [['Ngày lập', 12], ['Ký hiệu', 11], ['Số HĐ', 11], ['MST người bán', 16], ['Người bán', 38], ['Thuế suất', 10], ['Tiền chưa thuế', 17], ['Tiền thuế', 15], ['Tiền tệ', 8]] },
       { name: 'Cần kiểm tra', filterRows: issues.length, rows: issues, cols: [['Mức', 16], ['Ký hiệu', 11], ['Số HĐ', 11], ['MST người bán', 16], ['Nội dung', 80], ['File gốc', 48]] },
+      { name: 'Theo người bán', filterRows: sellers.length, rows: sellers, cols: [['MST người bán', 18], ['Người bán', 38], ['Tiền tệ', 12], ['Số hóa đơn', 14], ['Tiền chưa thuế', 19], ['Tiền thuế', 17], ['Tổng thanh toán', 20], ['Số HĐ cần xem', 18], ['File gốc khi thiếu MST', 38]] },
     ];
   }
 
@@ -841,7 +865,7 @@ article footer { border-top:1px solid var(--line); padding-top:12px }
     ].concat(sheets.map((s, i) => ['xl/worksheets/sheet' + (i + 1) + '.xml', sheetXml(s)])));
   }
 
-  root.HoaDon = { readFiles, parseInvoices, decodeXml, taxCodeState, num, rate, sum, counted, dedupe, toXlsx, buildSheets, crc32, LIMITS, KIND };
+  root.HoaDon = { readFiles, parseInvoices, decodeXml, taxCodeState, num, rate, sum, counted, flagged, dedupe, toXlsx, buildSheets, crc32, LIMITS, KIND };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>(function () {

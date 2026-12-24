@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Đối chiếu hóa đơn XML, Excel với sổ kế toán ngay trên máy</title>
+<meta name="description" content="Đối chiếu hóa đơn XML, ZIP hoặc bảng Excel, CSV với sổ kế toán. Tìm dòng lệch tiền, thiếu một bên và trùng khóa. Tải kết quả Excel miễn phí, không gửi dữ liệu lên mạng.">
+<link rel="canonical" href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/doi-chieu-so.html">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<main>
+  <nav aria-label="Công cụ liên quan">
+    <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/">← Gộp XML thành Excel</a>
+    <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/xem-hoa-don.html">Xem và in hóa đơn</a>
+  </nav>
+  <header>
+    <h1>Đối chiếu hóa đơn với sổ kế toán</h1>
+    <p>Tìm hóa đơn lệch tiền hoặc thiếu ở một bên. Tệp được đọc ngay trên máy bạn.</p>
+  </header>
+  <div class="mode"><button type="button" id="demo">Thử với dữ liệu giả</button><label for="mode">Loại hóa đơn</label>
+    <select id="mode"><option value="seller">Mua vào · So MST người bán</option><option value="buyer">Bán ra · So MST người mua</option></select>
+  </div>
+  <p id="demoNote" hidden><strong>Đang dùng dữ liệu giả.</strong> 5 hóa đơn và 6 dòng sổ, có một hóa đơn lệch thuế, một dòng thiếu MST, một số hóa đơn ghi sai và một dòng cộng. Khi bạn chọn tệp của mình, dữ liệu giả ở cả hai bên sẽ bị xóa.</p>
+  <div class="inputs">
+    <section id="a">
+      <h2><span>1</span> Hóa đơn</h2>
+      <p>Nhiều tệp XML, ZIP hoặc một bảng Excel, CSV.</p>
+      <input id="left" type="file" multiple accept=".xml,.zip,.xlsx,.csv,.xls" aria-label="Chọn hóa đơn">
+      <p class="info" role="status"></p>
+      <div class="setup"></div>
+    </section>
+    <section id="b">
+      <h2><span>2</span> Sổ kế toán</h2>
+      <p>Một tệp Excel (.xlsx) hoặc CSV (.csv).</p>
+      <input id="right" type="file" accept=".xlsx,.csv,.xls" aria-label="Chọn sổ kế toán">
+      <p class="info" role="status"></p>
+      <div class="setup"></div>
+    </section>
+  </div>
+  <div class="actions">
+    <button type="button" id="compare" class="primary" disabled>Đối chiếu</button>
+    <button type="button" id="save" hidden>Tải kết quả Excel</button>
+    <p id="status" role="status">Chọn dữ liệu ở cả hai bên rồi kiểm tra các cột được gợi ý.</p>
+  </div>
+  <section id="results" hidden>
+    <h2>Kết quả đối chiếu</h2>
+    <p id="audit"></p>
+    <div id="groups" aria-label="Lọc kết quả"></div>
+    <p id="note"></p>
+    <div id="output"></div>
+    <div class="pages"><button id="before">Trang trước</button><span id="page"></span><button id="after">Trang sau</button></div>
+  </section>
+  <aside>
+    <h2>Cách so sánh</h2>
+    <ul>
+      <li>Chọn một dòng tiêu đề cho mỗi bảng. Chỉ so các dòng có dữ liệu bên dưới, gồm cả dòng ẩn. Chọn cùng loại tiền cần so ở hai bên.</li>
+      <li>Ghép theo số hóa đơn và mã số thuế (MST). Bỏ số 0 đầu số hóa đơn, khoảng trắng và gạch trong MST. Có thể thêm ký hiệu và kiểm tra ngày lập.</li>
+      <li>Mỗi hóa đơn bên trái cần một bản ghi. Bên sổ, các dòng cùng khóa được cộng trước khi so. Hãy kiểm tra các nhóm nhiều dòng để tránh cộng trùng.</li>
+      <li>Chỉ so VND. Với bảng không có cột tiền tệ, hãy dùng bảng chỉ có VND. Không cộng ngoại tệ, phiếu kho hay bản gốc đã nhận diện là bị thay thế.</li>
+    </ul>
+    <p><strong>Kết quả chỉ hỗ trợ rà soát, không thay cho đối chiếu của kế toán.</strong> Không xác thực chữ ký số hoặc tra cứu trạng thái hóa đơn.</p>
+  </aside>
+</main>
+<script>/*CORE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

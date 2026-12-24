@@ -2,13 +2,22 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const SHOW = 200;
+  const saveLabel = $('save').textContent;
   let result = null, busy = false, missed = false;
 
   const money = (v) => (v === null ? '' : v.toLocaleString('vi-VN', { maximumSignificantDigits: 15 }));
   const day = (i) => (i.date ? i.date.split('-').reverse().join('/') : i.rawDate);
   const level = (i) => { const l = i.issues.map((x) => x[0]); return l.includes('Lỗi') ? 'Lỗi' : l.includes('Cần xem') ? 'Cần xem' : l.length ? 'Lưu ý' : ''; };
-  const flaggedLevel = (i) => ['Lỗi', 'Cần xem'].includes(level(i));
-  const lock = (on) => { for (const id of ['btnFile', 'btnDir', 'pick', 'pickDir']) $(id).disabled = on; };
+  const lock = (on) => { for (const id of ['btnFile', 'btnDir', 'btnDemo', 'pick', 'pickDir']) $(id).disabled = on; };
+
+  // JSON gồm 12 cặp [tên file, XML giả], nén gzip rồi mã hóa base64 để dùng ngoại tuyến.
+  async function demoFiles() {
+    const data = 'H4sIAAAAAAACCu1aS2/bRhD+K1sBBVogMpfLpwCWgSWhcWBZcKqtL3EOsiyIRC3KdaggPgY+5JCTj0VRoEYbBEVr9JGepEMOMvw/+E86XJKSzF3GMsgIRiUfvO/Z2dV+387O8OnTEpY3XvaPSg9K1kNI0YvuyXN34H21X5I38H4Jdb3O4ND1elDxLf26bO6XHtrWZ+UyqgfjP9GRG4xfD1HPDUa/oHLZtrbqA8+26o0wRY8PYdThfsm2KK05Q69nW7vVtmeTDXlDtiSWtygbsjV530ZX59cXHgibXCD/JBi/gWwb+VdnXg990Q9Gvw+R7wTjyy8tKRpkbW/ttFgOpE3zUMvSGtHp5mbYEFXHPTH0jTs2G+1jm2Cil2VSDutZhVXfo7Rr7zXrlhRlLfrIbYdzsNTaopQOQPXatiUleWhLltisx9Kj5XWh4+RfWIJ/inbYIvZgRWjXmfwDlbtOMPqtD6Ohm7XTonalgtmfrFtSWAalmJzmzrAtlNbsXf8VjH9yEXTg5RgVMpXDJNRbsB17Q1hFlIDWbZ+tjWWsFqVhKUzgp2F9HsGv+/YUbarhvkejYF9cz7G/affZHoV5q9UYDmD9BMPoKGvVw/0yCOgB3djeUYe6oKKsqpjVxmWLtoYwu/k51LAc7OytapKbalYnIx8duJySW8H4h2NOTS2lpY55LRW8oJLSdFfj00DhXDTiTknKjU72wkjvBXWGXVtWKoTVspIlJWKkedm0R2tR76mQpCZsuykoLrMGWm0NbNk0Zk2sJpwuOs7JKZYiLMOhqtWeUBt//I+hK+oJJ6223Upg0HJ7XtsfnnSl6YmW4g4Sk1969gC4iKwUF2laBhWRZVERdWC3PvioCisUkBBR7g0J7Ux+9pAz+cNzEFGR63UcDui1yYXL01EK5wrBAqTrqhDqMs6F9fnhmRMxTOoJehcC+0wIB3Z9RgMpsBt4rqkQsOPw/OYAu7JahgfBRgbclaVZHsHo0kMU9swVoF3B9wbttXCCHzvoBVO44wxPg/GZxyM+bBh98DjUKynUm5oA9ETTlnG/89MwZBKGx0UhPxPCQX4qiIM8MTS1UMhHZzgH5NWVgrwi4wzEq8tC/GMPBaNfPQHaVfPeoB2UPGzDxe4za+R4QQteTj80VI3HuKoV/s5IbKbv4D86GvQGnL6NYPSO5yQ5pa6siSyRaW2hlgjPSqqQlBRdyEm3mjW81tHTQ7uLWSNXMjlONvUsjpMVvVizhqE2B8dpK8VxpkmyHCraskgOtu5NxwHrZvwWNSPLQUB4zFq9H4QXK4meAz8gZxCMLnyORPoKxyBq+jEjhwBLM56pCPhDy0UfGk8f6VkiU0QFhRaF+1QEb9HEYjiwa9iYthSB9ejw5sC6vlJYN7IeMOaykB66S995UBi/EjlNdXJvIF6FX9VD34cPl1ceOo707sd630R68+qsf6u1oGOh3wILrYXtGs0D9/nhmRMxaC7ussCZLgsh0uf7F+StMPI9XYyVgrqedalXckGdgkaNJ0OWrSUqxblYzVrUPlU1LjN14/y8yknzrGfsVU0apLk5157Rj3lG78Iwn8AzKmYYHd/JM5pNMzrO8ozqeuFco+czK8zV8ozKpphswofYOiQrxHww/rsDWF/QVUIWcYfKxpKQzk8UhzDv5CwwMpE+FcQHPA2zYKSzs5sD6ZUVi4HoGR5RWV3HQAqOgWiLgF4lxTtIgUcv0UEwPu+gl0J/rtg/mtZXJpnmyKf3jhKxezQjTLugcSO0bRZ3l2R6R9VM00YjGi44AqTn8o7Kq/W1mUJIBt8Z6wjQzQiQDzOgk+sL/gMuCi2Cz8xwOv6ja5xJs6QvuBSxQXOnCO9MCG/QZEZ4ZRWrBUc/whObA9+r9QVXBSuqGOAEr6Mft0Q/hmAiwMxX55P3kByEHgwO+9WoNu0cTT9oNME3pjpRl4B9bpboRq5UyOJOC6JmXeyxGN5lYSjTliJgH53jHLBXyv4JHNf15b6+3NeX+//ycn/2H6us3QwsMgAA';
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const samples = await new Response(stream).json();
+    return samples.map(([name, xml]) => new File([xml], 'Mẫu giả - ' + name, { type: 'application/xml' }));
+  }
 
   function node(tag, text, cls) {
     const e = document.createElement(tag);
@@ -17,14 +26,18 @@
     return e;
   }
 
-  async function run(files) {
-    if (!files.length) return;
+  async function run(files, demo = false) {
+    if (!demo && !files.length) return;
     if (busy) { missed = true; return; }
     busy = true; missed = false; lock(true);
+    result = null;
     $('result').hidden = true;
-    $('status').textContent = 'Đang đọc ' + files.length + ' file…';
+    $('save').disabled = true;
+    $('status').textContent = demo ? 'Đang mở dữ liệu giả…' : 'Đang đọc ' + files.length + ' file…';
     try {
+      if (demo) files = await demoFiles();
       result = await HoaDon.readFiles(files, (a, b) => { $('status').textContent = 'Đang đọc ' + a + '/' + b + ' file…'; });
+      result.demo = demo;
       render();
     } catch (e) {
       $('status').textContent = 'Có lỗi khi đọc: ' + e.message;
@@ -36,8 +49,10 @@
 
   function render() {
     const r = result, inv = r.invoices;
-    const flagged = inv.filter(flaggedLevel).length;
-    $('status').textContent = inv.length ? 'Đã đọc xong.' : 'Không tìm thấy hóa đơn nào trong các file đã chọn.';
+    const flagged = inv.filter(HoaDon.flagged).length;
+    $('demoNote').hidden = !r.demo;
+    $('save').textContent = r.demo ? 'Tải Excel mẫu giả' : saveLabel;
+    $('status').textContent = r.demo ? 'Đã đọc xong lô hóa đơn giả.' : inv.length ? 'Đã đọc xong.' : 'Không tìm thấy hóa đơn nào trong các file đã chọn.';
     const vnd = inv.filter((i) => i.currency === 'VND' && HoaDon.counted(i));
     const other = inv.length - vnd.length;
     const sum = (k) => money(HoaDon.sum(vnd.map((i) => i[k])));
@@ -78,7 +93,7 @@
     try {
       const a = document.createElement('a'), d = new Date(), p = (n) => String(n).padStart(2, '0');
       a.href = URL.createObjectURL(HoaDon.toXlsx(result));
-      a.download = 'bang-ke-hoa-don-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.xlsx';
+      a.download = (result.demo ? 'mau-gia-' : '') + 'bang-ke-hoa-don-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.xlsx';
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       $('status').textContent = 'Đã tạo ' + a.download + '.';
@@ -101,6 +116,7 @@
   $('pickDir').addEventListener('change', (e) => run(Array.from(e.target.files)));
   $('btnFile').addEventListener('click', () => $('pick').click());
   $('btnDir').addEventListener('click', () => $('pickDir').click());
+  $('btnDemo').addEventListener('click', () => run([], true));
   $('save').addEventListener('click', save);
   const zone = $('zone');
   addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });

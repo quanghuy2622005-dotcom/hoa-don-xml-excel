@@ -295,7 +295,7 @@ await test('C1.15 đối chiếu lô nhiều thuế suất, ngoại tệ, bán h
   assert.deepEqual(r.invoices.map((i) => i.total), [235200, -54000, 50.05, 45000, 54000, 200000, 1100.55]);
   assert.deepEqual(r.invoices[0].rates.map((v) => [v.rate, v.tax]), [['8%', 7200], ['10%', 8000], ['KCT', null], ['KKKNT', null]]);
   assert.deepEqual(r.invoices.flatMap((i) => i.issues.filter(([lv]) => lv !== 'Lưu ý')), []);
-  const totals = await page.evaluate((res) => HoaDon.buildSheets(res)[0].rows.slice(res.invoices.length).map((a) => [a[15].v, a[14].v]), r);
+  const totals = await page.evaluate((res) => HoaDon.buildSheets(res)[0].rows.slice(res.invoices.length + 1).map((a) => [a[15].v, a[14].v]), r);
   assert.deepEqual(totals, [['VND', 281300.55], ['USD', 50.05]]);
 });
 await test('C1.16 có chiết khấu vẫn phát hiện chuyển nhầm số tiền giữa hai nhóm thuế', async () => {
@@ -336,7 +336,74 @@ await test('C1.21 tiền lẻ không hiển thị thành số 0 trên màn hình
   assert.ok(styles);
 });
 
+// ---- Tổng theo người bán và vùng lọc Excel ----
+const summary = (r) => page.evaluate((res) => {
+  const sheets = HoaDon.buildSheets(res);
+  const sellers = sheets.find((s) => s.name === 'Theo người bán');
+  return sellers.rows.map((row) => row.map((c) => c.v));
+}, r);
+await test('C2.01 ngăn cách dữ liệu với tổng, không thừa dòng khi chỉ có phiếu kho', async () => {
+  const a = await read(examples);
+  const main = await page.evaluate((r) => HoaDon.buildSheets(r)[0], a);
+  assert.equal(main.filterRows, a.invoices.length);
+  assert.deepEqual(main.rows[main.filterRows], []);
+  assert.equal(main.rows.length, main.filterRows + 3);
+  const stock = await read([F('kho.xml', invoice({ form: '6' }))]);
+  assert.equal(await page.evaluate((r) => HoaDon.buildSheets(r)[0].rows.length, stock), 1);
+  assert.deepEqual(await summary(stock), []);
+});
+await test('C2.02 cùng MST khác cách ghi, nhiều tiền tệ, phiếu kho và bản trùng', async () => {
+  const a = invoice({ no: 1 });
+  const rows = await summary(await read([F('a.xml', a), F('b.xml', a),
+    F('c.xml', invoice({ no: 2, sell: '010 010 9106', total: 999, code: '' })),
+    F('usd.xml', invoice({ no: 3, cur: 'USD' })), F('kho.xml', invoice({ no: 4, form: '6' })),
+    F('khac.xml', invoice({ no: 5, sell: BUY }))]));
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows.find((r) => r[3] === 2).slice(2, 8), ['VND', 2, 2500000, 240000, 1370999, 1]);
+  assert.deepEqual(rows.find((r) => r[2] === 'USD').slice(3, 8), [1, 1250000, 120000, 1370000, 0]);
+  assert.equal(rows.find((r) => r[0] === BUY)[3], 1);
+});
+await test('C2.03 thiếu MST tách từng hóa đơn, thiếu tiền tệ không nhập vào VND', async () => {
+  const r = await read([F('a.xml', invoice({ sell: '' })), F('b.xml', invoice({ sell: '', no: 2 })),
+    F('c.xml', invoice({ no: 3, cur: '' })), F('d.xml', invoice({ no: 4 }))]);
+  const rows = await summary(r);
+  assert.equal(rows.length, 4);
+  assert.deepEqual(rows.filter((a) => a[0] === 'Thiếu MST').map((a) => [a[3], a[7], a[8]]), [[1, 1, 'a.xml'], [1, 1, 'b.xml']]);
+  assert.equal(rows.find((a) => a[2] === 'Chưa rõ')[7], 1);
+});
+await test('C2.04 cộng số lẻ, điều chỉnh âm và số nhỏ, không tính Lưu ý vào số cần xem', async () => {
+  const r = await read([F('a.xml', invoice())]);
+  const first = r.invoices[0];
+  r.invoices = [0.1, 0.2, -0.05, 0.0000004].map((v) => ({ ...first, net: v, tax: v, total: v, issues: [['Lưu ý', 'Điều chỉnh']] }));
+  assert.deepEqual((await summary(r))[0].slice(3, 8), [4, 0.2500004, 0.2500004, 0.2500004, 0]);
+});
+
 // ---- Giao diện, tải file, đối chiếu bằng openpyxl ở check_xlsx.py ----
+await test('C2.05 lô 12 file giả đọc ngoại tuyến, 11 hóa đơn và ba cảnh báo', async () => {
+  await ctx.setOffline(true);
+  try {
+    await page.click('#btnDemo');
+    await page.waitForSelector('#demoNote');
+    assert.equal(await page.locator('#rows tr').count(), 11);
+    assert.deepEqual(await page.locator('#facts dd').allTextContents(), ['11', '3', '0', '1', '2.517.270', '36.024.270']);
+    assert.match(await page.locator('#notes').innerText(), /HĐ 55.*HĐ 61.*HĐ 118/s);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#save')]);
+    assert.match(dl.suggestedFilename(), /^mau-gia-/);
+    await dl.saveAs(join(out, 'mau-gia.xlsx'));
+  } finally { await ctx.setOffline(false); }
+});
+await test('C2.06 đổi qua lại giữa lô giả và file riêng không lẫn kết quả', async () => {
+  await page.setInputFiles('#pick', [F('rieng.xml', invoice({ no: 7654321 }))]);
+  await page.waitForFunction(() => !document.getElementById('btnDemo').disabled);
+  assert.equal(await page.locator('#rows tr').count(), 1);
+  assert.match(await page.locator('#rows').innerText(), /7654321/);
+  assert.ok(await page.locator('#demoNote').isHidden());
+  assert.equal(await page.locator('#save').innerText(), 'Tải file Excel');
+  await page.click('#btnDemo');
+  await page.waitForSelector('#demoNote');
+  assert.equal(await page.locator('#rows tr').count(), 11);
+  assert.doesNotMatch(await page.locator('#result').innerText(), /7654321/);
+});
 await test('giao diện: chọn file, xem cảnh báo, tải Excel', async () => {
   await page.setInputFiles('#pick', [F('tot.xml', invoice({ no: '00000012', name: '=HYPERLINK("http://x","bấm") & <b>' })), F('sai.xml', invoice({ no: 13, date: '2026-12-02', total: 999 })),
     F('usd.xml', invoice({ no: 14, date: '2026-12-03', cur: 'USD', fx: 25810, lines: [{ q: 1.5, p: 10.5, r: '0%' }] })), F('hong.xml', '<a>'), F('trung.xml', invoice({ no: 13, date: '2026-12-02', total: 999 }))]);
@@ -385,7 +452,7 @@ await test('Xem 01 liên kết, mô tả, cảnh báo và CSP độc lập', asy
   assert.equal(await view('link[rel=canonical]').getAttribute('href'), site + 'xem-hoa-don.html');
   assert.match(await viewer.title(), /Xem và in hóa đơn XML/);
   assert.match(await view('meta[name=description]').getAttribute('content'), /PDF/);
-  assert.deepEqual(await view('nav a').evaluateAll((links) => links.map((a) => a.href)), [site, site + 'huong-dan.html']);
+  assert.deepEqual(await view('nav a').evaluateAll((links) => links.map((a) => a.href)), [site, site + 'huong-dan.html', site + 'doi-chieu-so.html']);
   assert.equal(await view('meta[http-equiv]').getAttribute('content'), await page.locator('meta[http-equiv]').getAttribute('content'));
   assert.equal(await view('script[src],link[rel=stylesheet]').count(), 0);
   assert.match(await view('#notice').innerText(), /bản xem lại từ dữ liệu XML.*không phải bản thể hiện chính thức.*không xác thực chữ ký số hay trạng thái hóa đơn/);

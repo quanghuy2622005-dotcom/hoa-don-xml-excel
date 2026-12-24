@@ -1,0 +1,205 @@
+/* Đọc giá trị đã lưu của một trang tính. Không tính công thức hoặc mở liên kết. */
+(function () {
+  'use strict';
+  const H = window.HoaDon;
+  const fail = (message) => { throw new Error(message); };
+  const all = (el, name) => Array.from(el.getElementsByTagNameNS('*', name));
+  const first = (el, name) => el.getElementsByTagNameNS('*', name)[0];
+  const attr = (el, key) => el.getAttribute(key) || '';
+  const rich = (el) => all(el, 't').filter((t) => ['r', 'si', 'is'].includes(t.parentElement.localName))
+    .map((t) => t.textContent).join('').replace(/_x([0-9a-f]{4})_/gi, (_, code) => String.fromCharCode(parseInt(code, 16)));
+  const protectedFile = 'Tệp có thể có mật khẩu hoặc dùng định dạng .xls cũ. Mở trong Excel, nhập mật khẩu nếu có, rồi Lưu dưới dạng .xlsx không đặt mật khẩu hoặc CSV UTF-8.';
+  const badCell = (err, v = '') => ({ err, v });
+  function coord(ref) {
+    const m = /^([A-Z]{1,3})(\d+)$/.exec(ref);
+    if (!m) fail('Địa chỉ ô không hợp lệ.');
+    const c = [...m[1]].reduce((v, a) => v * 26 + a.charCodeAt(0) - 64, 0);
+    if (c > 16384 || !+m[2] || +m[2] > H.LIMITS.excelRows) fail('Địa chỉ ô vượt giới hạn Excel.');
+    return [+m[2], c - 1];
+  }
+  function date(value, epoch) {
+    const n = Math.floor(value);
+    if (n < 0 || (!epoch && n === 60) || n > 2958465) return badCell('Ngày Excel không hợp lệ', value);
+    const origin = epoch ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, n < 60 ? 31 : 30);
+    return { v: new Date(origin + n * 86400000).toISOString().slice(0, 10) };
+  }
+  function formats(doc) {
+    if (!doc) return [];
+    const fmts = new Map(all(doc, 'numFmt').map((f) => [+attr(f, 'numFmtId'), attr(f, 'formatCode')]));
+    const xf = first(doc, 'cellXfs');
+    return !xf ? [] : all(xf, 'xf').map((x) => {
+      const id = +attr(x, 'numFmtId'), fmt = fmts.get(id) || '';
+      const bare = fmt.replace(/"[^"]*"|\\.|\[[^\]]*\]|_.|\*./g, '').split(';')[0];
+      const built = (id >= 14 && id <= 17) || id === 22 || (id >= 27 && id <= 36) || (id >= 50 && id <= 58);
+      return { day: built || /[yd]/i.test(bare), pad: /^0{2,32}$/.test(bare) ? bare.length : 0 };
+    });
+  }
+
+  function worksheet(doc, styles, shared, epoch) {
+    const data = first(doc, 'sheetData');
+    if (!data) fail('Không có bảng dữ liệu trên trang này.');
+    const list = [], byRow = new Map();
+    let rowNo = 0, formulas = 0, missing = 0, errors = 0;
+    function read(c) {
+      const t = attr(c, 't'), v = first(c, 'v')?.textContent ?? '';
+      if (first(c, 'f')) {
+        formulas++;
+        if (v === '') { missing++; return badCell('Công thức chưa có giá trị lưu sẵn'); }
+      }
+      if (t === 'inlineStr') return { v: rich(c) };
+      if (t === 'e') return badCell('Lỗi Excel ' + v, v);
+      if (v === '') return null;
+      if (t === 's') return shared[v] == null ? badCell('Chỉ mục chuỗi không hợp lệ') : { v: shared[v] };
+      if (t === 'str' || t === 'd') return { v };
+      if (t === 'b') return { v: v === '1' || v === 'true' };
+      if (t && t !== 'n') return badCell('Kiểu ô chưa hỗ trợ', v);
+      const f = styles[+attr(c, 's')], num = Number(v);
+      if (!Number.isFinite(num)) return badCell('Số không hợp lệ', v);
+      if (f?.day) return date(num, epoch);
+      if (Math.abs(num) >= 1e15) return badCell('Số quá dài, hãy lưu dưới dạng chữ', v);
+      if (f?.pad && Number.isInteger(num) && num >= 0) return { v: String(num).padStart(f.pad, '0') };
+      return { v: num };
+    }
+    for (const r of all(data, 'row')) {
+      const n = +attr(r, 'r') || rowNo + 1;
+      if (n <= rowNo || n > H.LIMITS.excelRows || !Number.isInteger(n)) fail('Số dòng Excel bị lặp hoặc sai thứ tự.');
+      rowNo = n;
+      const cells = [];
+      let k = -1;
+      for (const c of all(r, 'c')) {
+        const ref = attr(c, 'r');
+        const [row, index] = ref ? coord(ref) : [n, k + 1];
+        if (row !== n || index <= k) fail('Địa chỉ ô không khớp ở dòng ' + n);
+        k = index;
+        const value = read(c);
+        if (!value || (!value.err && value.v === '')) continue;
+        if (value.err) errors++;
+        cells[k] = value;
+      }
+      if (cells.length) { list.push({ n, cells }); byRow.set(n, cells); }
+    }
+    // Chỉ lan thông tin nhận dạng xuống các dòng đã có dữ liệu. Không nhân tiền của ô gộp.
+    let budget = 1000000;
+    const merges = all(doc, 'mergeCell');
+    for (const m of merges) {
+      const [start, end] = attr(m, 'ref').split(':');
+      const [a, l] = coord(start), [b, h] = coord(end);
+      budget -= (h - l + 1) * (b - a + 1);
+      if (b < a || h < l || budget < 0) fail('Vùng ô gộp không hợp lệ hoặc quá lớn.');
+      const top = byRow.get(a)?.[l];
+      if (!top) continue;
+      top.merged = true;
+      for (let n = a; n <= b; n++) {
+        const cells = byRow.get(n);
+        if (!cells) continue;
+        for (let k = l; k <= h; k++) if (!cells[k]) cells[k] = { ...top, inherited: true, across: l !== h };
+      }
+    }
+    const notes = [];
+    if (formulas) notes.push(formulas + ' ô công thức. Chỉ dùng kết quả lưu sẵn, hãy tính lại và lưu sổ trước khi so.');
+    if (missing) notes.push(missing + ' công thức chưa có giá trị lưu sẵn.');
+    if (errors) notes.push(errors + ' ô lỗi hoặc thiếu kết quả.');
+    if (merges.length) notes.push('Có ô gộp. Chỉ dùng chung thông tin nhận dạng theo chiều dọc, không nhân tiền.');
+    return { list, notes };
+  }
+
+  async function xlsx(bytes) {
+    const entries = H.listZip(bytes);
+    if (entries.some((e) => e.encrypted)) fail(protectedFile);
+    const files = new Map(entries.map((e) => [e.name, e]));
+    if (files.size !== entries.length) fail('Tệp Excel có các phần trùng tên.');
+    async function part(name) {
+      const entry = files.get(name);
+      if (!entry) fail('Sổ thiếu thành phần ' + name + '. Hãy lưu lại dạng .xlsx.');
+      const text = H.decodeXml(await H.readEntry(bytes, entry));
+      if (/<!DOCTYPE/i.test(text)) fail('Không đọc thành phần XML có DOCTYPE.');
+      const doc = new DOMParser().parseFromString(text, 'application/xml');
+      if (first(doc, 'parsererror')) fail('Thành phần Excel bị lỗi cấu trúc.');
+      return doc;
+    }
+    const wb = await part('xl/workbook.xml'), rels = await part('xl/_rels/workbook.xml.rels');
+    const paths = new Map(), types = new Map();
+    for (const rel of all(rels, 'Relationship')) {
+      if (attr(rel, 'TargetMode') === 'External') continue;
+      const target = attr(rel, 'Target');
+      const path = new URL(target, 'https://local.invalid/xl/workbook.xml').pathname.slice(1);
+      const type = attr(rel, 'Type').split('/').pop();
+      paths.set(attr(rel, 'Id'), { path, type });
+      types.set(type, path);
+    }
+    const epoch = /^(1|true)$/i.test(first(wb, 'workbookPr')?.getAttribute('date1904'));
+    const styles = formats(types.has('styles') ? await part(types.get('styles')) : null);
+    const shared = types.has('sharedStrings') ? all(await part(types.get('sharedStrings')), 'si').map(rich) : [];
+    const sheets = [];
+    for (const el of all(wb, 'sheet')) {
+      const id = [...el.attributes].find((a) => a.localName === 'id')?.value;
+      const target = paths.get(id);
+      if (!target) fail('Thiếu đường dẫn trang tính ' + attr(el, 'name'));
+      if (target.type !== 'worksheet') continue;
+      sheets.push({ name: attr(el, 'name'), hidden: /hidden/i.test(attr(el, 'state')),
+        load: async () => worksheet(await part(target.path), styles, shared, epoch) });
+    }
+    if (!sheets.length) fail('Không tìm thấy trang tính.');
+    return sheets;
+  }
+
+  function csv(bytes) {
+    let enc = 'utf-8';
+    if (bytes[0] === 255 && bytes[1] === 254) enc = 'utf-16le';
+    else if (bytes[0] === 254 && bytes[1] === 255) enc = 'utf-16be';
+    else {
+      const count = [0, 0];
+      bytes.subarray(0, 1024).forEach((v, n) => { if (!v) count[n % 2]++; });
+      if (Math.max(...count)) enc = count[0] > count[1] ? 'utf-16be' : 'utf-16le';
+    }
+    let text;
+    try { text = new TextDecoder(enc, { fatal: true }).decode(bytes); }
+    catch { fail('Không đọc được bảng mã. Hãy lưu CSV dưới dạng UTF-8 hoặc UTF-16.'); }
+    const sep = /^sep=([;,\t])(?:\r\n?|\n)/i.exec(text);
+    if (sep) text = text.slice(sep[0].length);
+    const choices = [';', '\t', ','], counts = [0, 0, 0];
+    let quoted = false, seen = 0;
+    for (let i = 0; i < text.length && seen < 30; i++) {
+      if (text[i] === '"') quoted = !quoted;
+      if (quoted) continue;
+      const k = choices.indexOf(text[i]);
+      if (k >= 0) counts[k]++;
+      if (text[i] === '\n') seen++;
+    }
+    const delim = sep ? sep[1] : choices[counts.indexOf(Math.max(...counts))];
+    function load(d = delim) {
+      const list = [];
+      let field = '', row = [], inside = false, n = sep ? 2 : 1;
+      for (let i = 0; i <= text.length; i++) {
+        const ch = text[i];
+        if (inside) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') { field += '"'; i++; }
+            else inside = false;
+          } else if (ch == null) fail('Thiếu dấu đóng ngoặc kép ở bản ghi ' + n);
+          else field += ch;
+        } else if (ch === '"' && !field) inside = true;
+        else if (ch === d || ch === '\n' || ch === '\r' || ch == null) {
+          if (row.length >= 16384) fail('CSV quá nhiều cột. Kiểm tra dấu phân cách.');
+          row.push({ v: field }); field = '';
+          if (ch !== d) {
+            if (row.some((c) => c.v !== '')) list.push({ n, cells: row });
+            if (ch === '\r' && text[i + 1] === '\n') i++;
+            n++; row = [];
+          }
+        } else field += ch;
+      }
+      return { list, notes: [enc.toUpperCase() + ' · Số dòng CSV tính theo bản ghi, kể cả khi một ô chứa xuống dòng.'] };
+    }
+    return [{ name: 'CSV', delim, load }];
+  }
+  window.DocSo = async (file) => {
+    if (/\.xls$/i.test(file.name)) fail(protectedFile);
+    if (file.size > 100 * 1024 * 1024) fail('Sổ vượt 100 MB. Hãy tách trang cần đối chiếu.');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes[0] === 0xd0 && bytes[1] === 0xcf) fail(protectedFile);
+    if (/\.csv$/i.test(file.name)) return csv(bytes);
+    if (!/\.xlsx$/i.test(file.name)) fail('Chọn một sổ .xlsx hoặc .csv.');
+    return xlsx(bytes);
+  };
+})();

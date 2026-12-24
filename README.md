@@ -8,6 +8,8 @@
 
 Chỉ cần đọc hoặc in vài hóa đơn? Dùng trang **[Xem và in hóa đơn XML](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/xem-hoa-don.html)**: mở XML hoặc ZIP, xem dạng dễ đọc, in A4 hoặc lưu PDF.
 
+Cần biết sổ kế toán thiếu hay lệch hóa đơn nào? Dùng trang **[Đối chiếu hóa đơn với sổ kế toán](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/doi-chieu-so.html)**: chọn XML, ZIP hoặc bảng Excel ở một bên, sổ `.xlsx` hoặc `.csv` ở bên kia. Trang chia kết quả thành khớp, lệch tiền, chỉ có một bên và không chắc, kèm số dòng trong sổ. Có nút thử với dữ liệu giả.
+
 ## Hướng dẫn theo việc cần làm
 Mỗi trang có video khoảng một phút, kèm cách làm không cần công cụ này.
 - [Mở file XML hóa đơn](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/mo-file-xml-hoa-don.html)
@@ -20,10 +22,11 @@ Mỗi trang có video khoảng một phút, kèm cách làm không cần công c
 ## Có gì trong file Excel
 | Trang | Nội dung |
 |---|---|
-| Hóa đơn | Mỗi hóa đơn một dòng, có tình trạng và dòng tổng riêng cho từng loại tiền |
+| Hóa đơn | Mỗi hóa đơn một dòng, có tình trạng. Dòng tổng riêng cho từng loại tiền nằm cách dữ liệu một hàng trống để bộ lọc và PivotTable không cộng trùng |
 | Hàng hóa | Từng dòng hàng của mọi hóa đơn |
 | Theo thuế suất | Tiền hàng và tiền thuế theo từng thuế suất |
 | Cần kiểm tra | Các cảnh báo, file không đọc được, bản trùng đã bỏ |
+| Theo người bán | Mỗi mã số thuế và loại tiền một dòng: số hóa đơn, tiền chưa thuế, thuế, tổng, số hóa đơn cần xem |
 
 ## Kiểm tra tự động
 - Số lượng × đơn giá, cộng dòng hàng, tiền theo từng thuế suất, tiền thuế và tổng thanh toán.
@@ -38,6 +41,7 @@ Mỗi trang có video khoảng một phút, kèm cách làm không cần công c
 - Chỉ đọc hóa đơn có thẻ `DLHDon`. Chưa đọc hóa đơn mẫu cũ, PDF hay ảnh.
 - Chưa hỗ trợ ZIP có mật khẩu và ZIP64. Tối đa 1 GB dữ liệu mỗi lần.
 - Mới kiểm thử bằng dữ liệu giả và 14 file mẫu công khai của hai dự án khác. Chưa thử với hóa đơn thật do các nhà cung cấp phát hành.
+- Trang đối chiếu mới thử với sổ giả: 2.000 hóa đơn và 4.835 dòng, gồm một sổ do Microsoft Excel lưu. Chưa thử với sổ xuất từ phần mềm kế toán. Chỉ so VND; kết quả để rà soát, không thay cho đối chiếu của kế toán.
 - Excel chỉ giữ chính xác 15 chữ số; số lớn hơn sẽ có cảnh báo.
 
 ## Quyền riêng tư
@@ -53,6 +57,7 @@ Mở Issue và mô tả lỗi. **Đừng đính kèm hóa đơn thật**, hãy t
 ```text
 node build.mjs
 PLAYWRIGHT=<thư mục có node_modules/playwright-core> node tests/run.mjs
+PLAYWRIGHT=<thư mục có node_modules/playwright-core> node tests/doi-chieu.mjs
 python tests/check_xlsx.py tests/out/ket-qua.xlsx
 ```
 Kiểm thử cần Microsoft Edge, `playwright-core` và `openpyxl`. Sản phẩm không dùng thư viện ngoài.

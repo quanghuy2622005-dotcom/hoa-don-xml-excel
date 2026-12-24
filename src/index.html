@@ -21,6 +21,7 @@
     <div class="actions">
       <button type="button" id="btnFile" class="primary">Chọn file XML, ZIP</button>
       <button type="button" id="btnDir">Chọn cả thư mục</button>
+      <button type="button" id="btnDemo">Thử với hóa đơn giả</button>
     </div>
     <input id="pick" type="file" multiple accept=".xml,.zip" hidden>
     <input id="pickDir" type="file" webkitdirectory hidden>
@@ -30,6 +31,7 @@
   <p id="status" role="status" aria-live="polite"></p>
 
   <section id="result" hidden>
+    <p id="demoNote" hidden><strong>Dữ liệu giả.</strong> Trong 12 file có hai bản giống nhau của hóa đơn 322 nên còn 11 hóa đơn, trong đó số 55 và 61 là cặp gốc và thay thế, còn số 118 lệch tổng thanh toán. Chọn file của bạn để thay toàn bộ lô thử.</p>
     <div class="bar">
       <h2>Kết quả</h2>
       <button type="button" id="save" class="primary">Tải file Excel</button>

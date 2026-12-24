@@ -23,6 +23,8 @@ header p{margin:0 0 24px;color:var(--soft);max-width:65ch}
 button{font:inherit;font-weight:600;padding:10px 18px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 button:hover{border-color:var(--main)}
 button.primary{background:var(--main);border-color:var(--main);color:var(--on)}
+#btnDemo{color:var(--main)}
+#demoNote{padding:12px 16px;border-left:4px solid var(--main);background:var(--card);margin:0 0 16px}
 button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid var(--main);outline-offset:2px}
 .quiet{color:var(--soft);font-size:.92rem;margin:16px auto 0;max-width:70ch}
@@ -64,6 +66,7 @@ a{color:var(--main)}
     <div class="actions">
       <button type="button" id="btnFile" class="primary">Chọn file XML, ZIP</button>
       <button type="button" id="btnDir">Chọn cả thư mục</button>
+      <button type="button" id="btnDemo">Thử với hóa đơn giả</button>
     </div>
     <input id="pick" type="file" multiple accept=".xml,.zip" hidden>
     <input id="pickDir" type="file" webkitdirectory hidden>
@@ -73,6 +76,7 @@ a{color:var(--main)}
   <p id="status" role="status" aria-live="polite"></p>
 
   <section id="result" hidden>
+    <p id="demoNote" hidden><strong>Dữ liệu giả.</strong> Trong 12 file có hai bản giống nhau của hóa đơn 322 nên còn 11 hóa đơn, trong đó số 55 và 61 là cặp gốc và thay thế, còn số 118 lệch tổng thanh toán. Chọn file của bạn để thay toàn bộ lô thử.</p>
     <div class="bar">
       <h2>Kết quả</h2>
       <button type="button" id="save" class="primary">Tải file Excel</button>
@@ -106,6 +110,7 @@ a{color:var(--main)}
     <p><strong>Công cụ không xác thực chữ ký số và không tra trạng thái hóa đơn trên hệ thống của cơ quan thuế.</strong> Hãy tra cứu tại hoadondientu.gdt.gov.vn trước khi kê khai. Hóa đơn không bị cảnh báo vẫn có thể không hợp lệ.</p>
     <p><a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/xem-hoa-don.html">Xem và in hóa đơn XML</a> · <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/huong-dan.html">Hướng dẫn và ý nghĩa từng cảnh báo</a> · <a href="https://github.com/quanghuy2622005-dotcom/hoa-don-xml-excel">Mã nguồn, báo lỗi</a></p>
   </section>
+  <p><a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/doi-chieu-so.html">Đối chiếu với sổ kế toán</a></p>
 </main>
 <script>/* Lõi xử lý: đọc ZIP, đọc XML hóa đơn điện tử, kiểm tra, ghi XLSX.
  * Không phụ thuộc thư viện ngoài, không gọi mạng. */
@@ -489,6 +494,7 @@ a{color:var(--main)}
     }
   }
   const counted = (i) => i.form !== '6';
+  const flagged = (i) => i.issues.some(([lv]) => lv === 'Lỗi' || lv === 'Cần xem');
 
   function currencyGroups(invoices) {
     const groups = new Map();
@@ -706,8 +712,29 @@ a{color:var(--main)}
     const main = inv.map((i, k) => [Q(k + 1), status(i), D(i), T(i.form), T(i.serial), T(i.no), T(i.sellerTax), T(i.seller), T(i.buyerTax), T(i.buyer),
       M(i.net), M(i.tax), M(i.discount), M(i.fees || null), M(i.total), T(i.currency || 'Chưa rõ'), Q(i.fx), T(i.pay), T(i.code), T(i.relNo), T(i.issues.map((x) => x[1]).join(' | ')), T(i.source), T(REL[i.relKind] || i.relKind), M(i.other), T(i.version)]);
     // Mỗi loại tiền một dòng tổng, không cộng lẫn VND với ngoại tệ.
-    const sums = currencyGroups(inv);
-    const totals = Array.from(sums, ([c, list]) => { const s = { net: sum(list.map((i) => i.net)), tax: sum(list.map((i) => i.tax)), total: sum(list.map((i) => i.total)) }, r = new Array(25).fill(null); r[7] = cell('CỘNG MỌI HÓA ĐƠN ĐÃ NHẬP, ' + c, S.bold); r[10] = B(s.net); r[11] = B(s.tax); r[14] = B(s.total); r[15] = cell(c, S.bold); return r; });
+    const totals = [], sellers = [];
+    const amounts = (list) => ['net', 'tax', 'total'].map((key) => sum(list.map((i) => i[key])));
+    for (const [currency, list] of currencyGroups(inv)) {
+      const row = new Array(25).fill(null);
+      row[7] = cell('CỘNG MỌI HÓA ĐƠN ĐÃ NHẬP, ' + currency, S.bold);
+      [row[10], row[11], row[14]] = amounts(list).map(B);
+      row[15] = cell(currency, S.bold);
+      totals.push(row);
+
+      // Thiếu MST thì giữ từng hóa đơn riêng, kể cả khi trùng tên người bán.
+      const groups = new Map();
+      for (const i of list) {
+        const key = i.sellerTax.replace(/[\s-]/g, '') || i;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(i);
+      }
+      for (const [key, group] of groups) {
+        const first = group[0], missing = typeof key !== 'string';
+        const name = group.find((i) => i.seller)?.seller;
+        sellers.push([T(missing ? 'Thiếu MST' : first.sellerTax), T(name), T(currency), Q(group.length),
+          ...amounts(group).map(M), Q(group.filter(flagged).length), T(missing ? first.source : '')]);
+      }
+    }
     const lines = [], rates = [], issues = [];
     for (const i of inv) {
       for (const l of i.lines) lines.push([D(i), T(i.serial), T(i.no), T(i.sellerTax), T(i.seller), T(l.stt), T(KIND[l.kind] || l.kind), T(l.sku), T(l.name), T(l.unit), Q(l.qty), Q(l.price), M(l.disc), M(l.amount), T(l.rate), T(i.currency)]);
@@ -717,10 +744,12 @@ a{color:var(--main)}
     for (const e of res.errors) issues.push([cell('Không đọc được', S.error), null, null, null, T(e.message), T(e.source)]);
     for (const d of res.duplicates) issues.push([T('Đã bỏ bản trùng'), null, T(d.no), null, T((d.partial ? 'Cùng nội dung nhưng thiếu chữ ký hoặc mã CQT, đã giữ file ' : 'Giống hệt file ') + d.first), T(d.source)]);
     return [
-      { name: 'Hóa đơn', filterRows: main.length, rows: main.concat(totals), cols: [['TT', 6], ['Tình trạng', 15], ['Ngày lập', 12], ['Mẫu số', 8], ['Ký hiệu', 11], ['Số HĐ', 11], ['MST người bán', 16], ['Người bán', 38], ['MST người mua', 16], ['Người mua', 38], ['Tiền chưa thuế', 17], ['Tiền thuế', 15], ['Chiết khấu TM', 15], ['Phí', 12], ['Tổng thanh toán', 17], ['Tiền tệ', 8], ['Tỷ giá', 10], ['Hình thức TT', 14], ['Mã CQT', 38], ['HĐ liên quan', 20], ['Chi tiết cảnh báo', 60], ['File gốc', 40], ['Loại quan hệ', 22], ['Giảm trừ khác', 15], ['Phiên bản XML', 12]] },
+      // Hàng trống ngăn Excel tự kéo dòng tổng vào vùng lọc và PivotTable.
+      { name: 'Hóa đơn', filterRows: main.length, rows: totals.length ? main.concat([[]], totals) : main, cols: [['TT', 6], ['Tình trạng', 15], ['Ngày lập', 12], ['Mẫu số', 8], ['Ký hiệu', 11], ['Số HĐ', 11], ['MST người bán', 16], ['Người bán', 38], ['MST người mua', 16], ['Người mua', 38], ['Tiền chưa thuế', 17], ['Tiền thuế', 15], ['Chiết khấu TM', 15], ['Phí', 12], ['Tổng thanh toán', 17], ['Tiền tệ', 8], ['Tỷ giá', 10], ['Hình thức TT', 14], ['Mã CQT', 38], ['HĐ liên quan', 20], ['Chi tiết cảnh báo', 60], ['File gốc', 40], ['Loại quan hệ', 22], ['Giảm trừ khác', 15], ['Phiên bản XML', 12]] },
       { name: 'Hàng hóa', filterRows: lines.length, rows: lines, cols: [['Ngày lập', 12], ['Ký hiệu', 11], ['Số HĐ', 11], ['MST người bán', 16], ['Người bán', 34], ['STT', 6], ['Tính chất', 18], ['Mã hàng', 14], ['Tên hàng hóa, dịch vụ', 48], ['ĐVT', 9], ['Số lượng', 12], ['Đơn giá', 15], ['Chiết khấu', 14], ['Thành tiền', 17], ['Thuế suất', 10], ['Tiền tệ', 8]] },
       { name: 'Theo thuế suất', filterRows: rates.length, rows: rates, cols: [['Ngày lập', 12], ['Ký hiệu', 11], ['Số HĐ', 11], ['MST người bán', 16], ['Người bán', 38], ['Thuế suất', 10], ['Tiền chưa thuế', 17], ['Tiền thuế', 15], ['Tiền tệ', 8]] },
       { name: 'Cần kiểm tra', filterRows: issues.length, rows: issues, cols: [['Mức', 16], ['Ký hiệu', 11], ['Số HĐ', 11], ['MST người bán', 16], ['Nội dung', 80], ['File gốc', 48]] },
+      { name: 'Theo người bán', filterRows: sellers.length, rows: sellers, cols: [['MST người bán', 18], ['Người bán', 38], ['Tiền tệ', 12], ['Số hóa đơn', 14], ['Tiền chưa thuế', 19], ['Tiền thuế', 17], ['Tổng thanh toán', 20], ['Số HĐ cần xem', 18], ['File gốc khi thiếu MST', 38]] },
     ];
   }
 
@@ -737,20 +766,29 @@ a{color:var(--main)}
     ].concat(sheets.map((s, i) => ['xl/worksheets/sheet' + (i + 1) + '.xml', sheetXml(s)])));
   }
 
-  root.HoaDon = { readFiles, parseInvoices, decodeXml, taxCodeState, num, rate, sum, counted, dedupe, toXlsx, buildSheets, crc32, LIMITS, KIND };
+  root.HoaDon = { readFiles, parseInvoices, decodeXml, taxCodeState, num, rate, sum, counted, flagged, dedupe, toXlsx, buildSheets, crc32, LIMITS, KIND };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>(function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
   const SHOW = 200;
+  const saveLabel = $('save').textContent;
   let result = null, busy = false, missed = false;
 
   const money = (v) => (v === null ? '' : v.toLocaleString('vi-VN', { maximumSignificantDigits: 15 }));
   const day = (i) => (i.date ? i.date.split('-').reverse().join('/') : i.rawDate);
   const level = (i) => { const l = i.issues.map((x) => x[0]); return l.includes('Lỗi') ? 'Lỗi' : l.includes('Cần xem') ? 'Cần xem' : l.length ? 'Lưu ý' : ''; };
-  const flaggedLevel = (i) => ['Lỗi', 'Cần xem'].includes(level(i));
-  const lock = (on) => { for (const id of ['btnFile', 'btnDir', 'pick', 'pickDir']) $(id).disabled = on; };
+  const lock = (on) => { for (const id of ['btnFile', 'btnDir', 'btnDemo', 'pick', 'pickDir']) $(id).disabled = on; };
+
+  // JSON gồm 12 cặp [tên file, XML giả], nén gzip rồi mã hóa base64 để dùng ngoại tuyến.
+  async function demoFiles() {
+    const data = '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';
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const samples = await new Response(stream).json();
+    return samples.map(([name, xml]) => new File([xml], 'Mẫu giả - ' + name, { type: 'application/xml' }));
+  }
 
   function node(tag, text, cls) {
     const e = document.createElement(tag);
@@ -759,14 +797,18 @@ a{color:var(--main)}
     return e;
   }
 
-  async function run(files) {
-    if (!files.length) return;
+  async function run(files, demo = false) {
+    if (!demo && !files.length) return;
     if (busy) { missed = true; return; }
     busy = true; missed = false; lock(true);
+    result = null;
     $('result').hidden = true;
-    $('status').textContent = 'Đang đọc ' + files.length + ' file…';
+    $('save').disabled = true;
+    $('status').textContent = demo ? 'Đang mở dữ liệu giả…' : 'Đang đọc ' + files.length + ' file…';
     try {
+      if (demo) files = await demoFiles();
       result = await HoaDon.readFiles(files, (a, b) => { $('status').textContent = 'Đang đọc ' + a + '/' + b + ' file…'; });
+      result.demo = demo;
       render();
     } catch (e) {
       $('status').textContent = 'Có lỗi khi đọc: ' + e.message;
@@ -778,8 +820,10 @@ a{color:var(--main)}
 
   function render() {
     const r = result, inv = r.invoices;
-    const flagged = inv.filter(flaggedLevel).length;
-    $('status').textContent = inv.length ? 'Đã đọc xong.' : 'Không tìm thấy hóa đơn nào trong các file đã chọn.';
+    const flagged = inv.filter(HoaDon.flagged).length;
+    $('demoNote').hidden = !r.demo;
+    $('save').textContent = r.demo ? 'Tải Excel mẫu giả' : saveLabel;
+    $('status').textContent = r.demo ? 'Đã đọc xong lô hóa đơn giả.' : inv.length ? 'Đã đọc xong.' : 'Không tìm thấy hóa đơn nào trong các file đã chọn.';
     const vnd = inv.filter((i) => i.currency === 'VND' && HoaDon.counted(i));
     const other = inv.length - vnd.length;
     const sum = (k) => money(HoaDon.sum(vnd.map((i) => i[k])));
@@ -820,7 +864,7 @@ a{color:var(--main)}
     try {
       const a = document.createElement('a'), d = new Date(), p = (n) => String(n).padStart(2, '0');
       a.href = URL.createObjectURL(HoaDon.toXlsx(result));
-      a.download = 'bang-ke-hoa-don-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.xlsx';
+      a.download = (result.demo ? 'mau-gia-' : '') + 'bang-ke-hoa-don-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.xlsx';
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       $('status').textContent = 'Đã tạo ' + a.download + '.';
@@ -843,6 +887,7 @@ a{color:var(--main)}
   $('pickDir').addEventListener('change', (e) => run(Array.from(e.target.files)));
   $('btnFile').addEventListener('click', () => $('pick').click());
   $('btnDir').addEventListener('click', () => $('pickDir').click());
+  $('btnDemo').addEventListener('click', () => run([], true));
   $('save').addEventListener('click', save);
   const zone = $('zone');
   addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
