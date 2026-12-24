@@ -155,6 +155,16 @@ def hard():
     h.append(["Số hóa đơn", "MST", "Ký hiệu", "Ngày hóa đơn", "Tiền chưa thuế", "Tiền thuế", "Tổng tiền"])
     h.sheet_state = "hidden"
     wb.save(out / "kho.xlsx")
+    # Tiêu đề hai tầng, ô gộp, kiểu bảng kê mua vào.
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["BẢNG KÊ MUA VÀO (DỮ LIỆU GIẢ)"])
+    ws.append(["STT", "Chứng từ", None, "Hóa đơn", None, None, "Người bán", None, "Giá trị HHDV mua vào chưa có thuế", "Thuế suất", "Tiền thuế GTGT", "Đã thanh toán"])
+    ws.append([None, "Số", "Ngày", "Ký hiệu", "Số", "Ngày", "Tên", "Mã số thuế"])
+    ws.append([1, "PK9", dt.date(2026, 12, 20), "1C26TAA", "00000001", d, "Công ty Giả", "0100109106", 1000000, "10%", 100000, 0])
+    for m in ("A2:A3", "B2:C2", "D2:F2", "G2:H2", "I2:I3", "J2:J3", "K2:K3", "L2:L3"):
+        ws.merge_cells(m)
+    wb.save(out / "hai-tang.xlsx")
 
 
 def check():

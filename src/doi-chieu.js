@@ -19,12 +19,17 @@
   const pretty = (v) => v == null ? '—' : format.format(v);
   const raw = (cell) => cell?.err ? (cell.v || cell.err) : cell?.v ?? '';
   const text = (cell) => String(raw(cell));
-  function guess(cells) {
+  // Tiêu đề hai tầng: ô "Số" nằm dưới ô gộp "Hóa đơn" được đọc là "Số Hóa đơn".
+  function title(cells, above, k) {
+    const own = text(cells[k]), up = above?.[k];
+    return up && (up.across || up.merged) && /^(so|ngay|ngay thang|so hieu|ky hieu|mau so|mst|ma so thue)$/.test(fold(own)) ? own + ' ' + text(up) : own;
+  }
+  function guess(cells, above) {
     const found = {}, strong = {};
     cells.forEach((c, i) => {
-      const s = fold(raw(c));
+      const s = fold(title(cells, above, i));
       let key;
-      if (/^(so (hoa don|hd|hdon)|shdon|invoice no|so ct|so chung tu)( |$)/.test(s)) key = 'no';
+      if (/^(so (hoa don|hd|hdon)|shdon|invoice no|so ct|so (hieu )?chung tu)( |$)/.test(s)) key = 'no';
       else if (/^(mst|ma so thue|ma thue|tax id)( |$)/.test(s)) {
         if (!s.includes($('mode').value === 'buyer' ? 'ban' : 'mua')) key = 'mst';
       } else if (/^(ky hieu|khhdon|kh hd|seri)/.test(s) && !s.includes('mau')) key = 'serial';
@@ -34,7 +39,7 @@
       else if (/^(trang thai|tinh trang|loai hoa don)/.test(s)) key = 'status';
       else if (/chua (co )?thue|truoc thue|^tien hang|^doanh so|^net$/.test(s)) key = 'net';
       else if (/tien thue|^thue( gtgt)?$|^vat$|^tax$/.test(s) && !s.includes('suat')) key = 'tax';
-      else if (/thanh toan|tong cong|sau thue|^tong( tien)?$|^total$/.test(s) && !/hinh thuc|phuong thuc/.test(s)) key = 'total';
+      else if (/thanh toan|tong cong|sau thue|^tong( tien)?$|^total$/.test(s) && !/hinh thuc|phuong thuc|da thanh toan|con (phai|lai)/.test(s)) key = 'total';
       // "Số hóa đơn" và "Ngày hóa đơn" thắng "Số chứng từ" và "Ngày ghi sổ" dù đứng sau.
       const exact = (key === 'no' && !/ct|chung tu/.test(s)) || (key === 'date' && /lap|hoa don|hd/.test(s));
       if (key && (found[key] == null || (exact && !strong[key]))) { found[key] = i; strong[key] = exact; }
@@ -44,8 +49,8 @@
   function guessHeader(rows) { return bestHeader(rows).n; }
   function bestHeader(rows) {
     let best = -1, n = rows[0]?.n || 1;
-    for (const row of rows.slice(0, 60)) {
-      const g = guess(row.cells);
+    for (const [k, row] of rows.slice(0, 60).entries()) {
+      const g = guess(row.cells, rows[k - 1]?.cells);
       const score = Object.keys(g).length + (g.no != null ? 3 : 0) + (g.mst != null ? 2 : 0);
       if (score > best) { best = score; n = row.n; }
     }
@@ -129,9 +134,10 @@
     const rows = s.rows.filter((r) => r.n > n);
     const width = rows.reduce((w, r) => Math.max(w, r.cells.length), header.cells.length);
     if (width > 512) { message(s, 'Hơn 512 cột. Hãy tách vùng cần so sang trang tính riêng.', true); reset(); return; }
-    const labels = Array.from({ length: width }, (_, k) => H.col(k) + ' · ' + (text(header.cells[k]) || 'Không tên'));
+    const above = s.rows[s.rows.indexOf(header) - 1]?.cells;
+    const labels = Array.from({ length: width }, (_, k) => H.col(k) + ' · ' + (title(header.cells, above, k) || 'Không tên'));
     const options = [['', 'Không chọn'], ...labels.map((v, k) => [k, v])];
-    const g = guess(header.cells);
+    const g = guess(header.cells, above);
     s.fields = {};
     for (const [k, title] of Object.entries(names)) {
       const label = k === 'mst' ? ($('mode').value === 'buyer' ? 'MST người mua' : 'MST người bán') : title;
@@ -233,7 +239,8 @@
   }
   $('mode').onchange = () => {
     for (const s of [left, right]) if (!s.xml && s.fields && s.ready) {
-      const g = guess(s.rows.find((r) => r.n === +s.header.value).cells);
+      const at = s.rows.findIndex((r) => r.n === +s.header.value);
+      const g = guess(s.rows[at].cells, s.rows[at - 1]?.cells);
       s.fields.mst.parentElement.firstChild.textContent = $('mode').value === 'buyer' ? 'MST người mua' : 'MST người bán';
       s.fields.mst.value = g.mst ?? '';
     }

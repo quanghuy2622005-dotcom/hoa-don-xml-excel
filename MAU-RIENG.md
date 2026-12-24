@@ -1,6 +1,6 @@
 # Xuất Excel đúng mẫu sổ của bạn
 
-Công cụ miễn phí xuất một bảng kê chung. Nếu mỗi tháng bạn vẫn phải sắp lại cột cho khớp sổ của mình, tôi có thể làm một bản công cụ xuất thẳng ra mẫu đó.
+Công cụ miễn phí xuất một bảng kê chung, và [trang đối chiếu](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/doi-chieu-so.html) cũng miễn phí. Hãy thử hai công cụ đó trước, có thể đã đủ dùng. Nếu mỗi tháng bạn vẫn phải sắp lại cột cho khớp sổ của mình, tôi có thể làm một bản công cụ xuất thẳng ra mẫu đó.
 
 ![Mẫu trình diễn: bảng kê mua vào, làm từ hóa đơn giả](docs/mau-so-mua-vao.png)
 

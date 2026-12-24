@@ -189,6 +189,59 @@ await test('DC22 dữ liệu giả ra đủ các nhóm, chọn tệp riêng thì
   await page.waitForFunction(() => !document.getElementById('compare').disabled); await page.click('#compare');
   assert.ok(await page.locator('#demoNote').isHidden()); assert.deepEqual(await groups(), { ok: 1 });
 });
+// Bộ nhỏ ngẫu nhiên có nhiều khóa va nhau. Luật kiểm viết riêng, không gọi mã của trang.
+await test('DC23 dữ liệu va khóa ngẫu nhiên: không ghép ẩu, không bỏ sót cặp chắc chắn', async () => {
+  let seed = +(process.env.HAT || 7);
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
+  const pick = (l) => l[rnd(l.length)];
+  const uniq = (l) => [...new Set(l)];
+  let ok = 0, diff = 0;
+  for (let turn = 0; turn < +(process.env.LUOT || 60); turn++) {
+    const buyer = turn % 3 === 0;
+    const make = () => ({ no: pick(['1', '002', '3', '1', '']), mst: pick([A, A, C, '']), ser: pick(['C26TAA', 'C26TAA', 'C26TBB', '']), v: pick([100, 100, 200]) });
+    const L = Array.from({ length: 1 + rnd(5) }, make), R = Array.from({ length: 1 + rnd(7) }, make);
+    const csv = (l) => l.map((r) => [r.no, r.mst, r.ser, r.v].join(';'));
+    await load([so(csv(L), 'Số hóa đơn;MST;Ký hiệu;Tổng tiền', 'hd.csv')], so(csv(R), 'Số hóa đơn;MST;Ký hiệu;Tổng tiền'), { mode: buyer ? 'buyer' : 'seller' });
+    const g = await groups(), where = JSON.stringify({ turn, buyer, L, R });
+    const found = [];
+    for (const k of ['ok', 'diff']) if (g[k]) for (const r of await rows(k)) found.push([k, r['Hóa đơn'].split('\n').map((s) => +s.match(/dòng (\d+)$/)[1] - 2), r['Dòng sổ'].split('\n').map((s) => +s - 2)]);
+    const num = (r) => r.no.replace(/^0+/, '');
+    for (const [k, li, ri] of found) {
+      assert.equal(li.length, 1, where);
+      const l = L[li[0]], rs = ri.map((i) => R[i]), sers = uniq([l, ...rs].map((r) => r.ser).filter(Boolean)), msts = uniq([l, ...rs].map((r) => r.mst));
+      assert.ok(num(l) && rs.length && rs.every((r) => num(r) === num(l)), where);
+      assert.ok(sers.length < 2, where);
+      assert.ok(msts.length === 1 && msts[0] || (buyer && sers.length === 1 && [l, ...rs].every((r) => r.ser) && msts.filter(Boolean).length < 2), where);
+      const rivals = L.filter((x) => x !== l && num(x) === num(l) && x.mst === l.mst && (x.ser === l.ser || (!x.ser || !l.ser)));
+      assert.equal(rivals.length, 0, where);
+      const total = rs.reduce((s, r) => s + r.v, 0);
+      assert.equal(k, total === l.v ? 'ok' : 'diff', where);
+      k === 'ok' ? ok++ : diff++;
+    }
+    // Đủ số, MST, ký hiệu, chỉ một hóa đơn và mọi dòng cùng số đều đủ thông tin thì phải ghép được, lấy hết các dòng sổ.
+    L.forEach((l, i) => {
+      if (!num(l) || !l.mst || !l.ser) return;
+      const same = (r) => num(r) === num(l) && r.mst === l.mst;
+      if ([...L, ...R].some((r) => num(r) === num(l) && (!r.mst || !r.ser)) || L.filter((x) => same(x) && x.ser === l.ser).length > 1) return;
+      const want = R.flatMap((r, j) => (same(r) && r.ser === l.ser ? [j] : []));
+      if (want.length) assert.ok(found.some(([, li, ri]) => li[0] === i && ri.join() === want.join()), where);
+    });
+  }
+  assert.ok(ok > 5 && diff > 5, ok + ' khớp, ' + diff + ' lệch');
+});
+await test('DC25 tên cột thường gặp', async () => {
+  const cases = [
+    ['STT;Ký hiệu mẫu số;Ký hiệu hóa đơn;Số hóa đơn;Ngày lập;MST người bán/MST người xuất hàng;Tên người bán/Tên người xuất hàng;Tổng tiền chưa thuế;Tổng tiền thuế;Tổng tiền chiết khấu thương mại;Tổng tiền phí;Tổng tiền thanh toán;Đơn vị tiền tệ;Tỷ giá;Trạng thái hóa đơn',
+      { form: 'B', serial: 'C', no: 'D', date: 'E', mst: 'F', net: 'H', tax: 'I', total: 'L', currency: 'M', status: 'O' }],
+    ['Ngày hạch toán;Ngày chứng từ;Số chứng từ;Ngày hóa đơn;Số hóa đơn;Tên nhà cung cấp;Mã số thuế NCC;Giá trị mua vào chưa có thuế;Thuế suất;Tiền thuế GTGT;TK thuế', { date: 'D', no: 'E', mst: 'G', net: 'H', tax: 'J' }],
+    ['Số HĐ;Ngày HĐ;MST;Tiền hàng;VAT;Tổng cộng;Hình thức thanh toán;Đã thanh toán', { no: 'A', date: 'B', mst: 'C', net: 'D', tax: 'E', total: 'F' }],
+  ];
+  for (const [head, want] of cases) {
+    await load(X({}), so([Array(15).fill('1').join(';')], head), { press: false });
+    const got = await page.locator('#b .fields select[data-key]').evaluateAll((l) => Object.fromEntries(l.filter((e) => e.value !== '' && !['sheet', 'delim', 'decimal'].includes(e.dataset.key)).map((e) => [e.dataset.key, e.selectedOptions[0].textContent.split(' ')[0]])));
+    assert.deepEqual(got, want, head);
+  }
+});
 if (big && existsSync(join(big, 'mong-doi.json'))) {
   const want = JSON.parse(readFileSync(join(big, 'mong-doi.json'), 'utf8'));
   await test('DC20 ngày hệ 1904, chữ nhiều kiểu, ô gộp, dòng ẩn, công thức chưa tính, ô lỗi', async () => {
@@ -201,6 +254,12 @@ if (big && existsSync(join(big, 'mong-doi.json'))) {
     const why = (await rows('unsure')).map((r) => r['Ghi chú']);
     assert.match(why[0], /công thức chưa có giá trị/); assert.match(why[1], /lỗi excel #N\/A/i);
     assert.match(await page.locator('#b .info').innerText(), /1 công thức chưa có giá trị lưu sẵn/);
+  });
+  await test('DC24 tiêu đề hai tầng với ô gộp được đoán đúng', async () => {
+    assert.deepEqual(await run(X({}), [join(big, 'hai-tang.xlsx')]), { ok: 1 });
+    const got = await page.locator('#b .fields select[data-key]').evaluateAll((l) => Object.fromEntries(l.map((e) => [e.dataset.key, e.selectedOptions[0].textContent])));
+    assert.deepEqual([got.no, got.mst, got.serial, got.date, got.net, got.tax, got.total],
+      ['E · Số Hóa đơn', 'H · Mã số thuế Người bán', 'D · Ký hiệu Hóa đơn', 'F · Ngày Hóa đơn', 'I · Giá trị HHDV mua vào chưa có thuế', 'K · Tiền thuế GTGT', 'Không chọn']);
   });
   if (existsSync(join(big, 'mat-khau.xlsx'))) await test('DC21 sổ có mật khẩu được báo rõ', async () => {
     await load(X({}), [join(big, 'mat-khau.xlsx')], { press: false });
