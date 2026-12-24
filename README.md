@@ -44,6 +44,7 @@ Mỗi trang kèm cách làm không cần công cụ này, phần lớn có video
 - Chưa hỗ trợ ZIP có mật khẩu và ZIP64. Tối đa 1 GB dữ liệu mỗi lần.
 - Mới kiểm thử bằng dữ liệu giả và 14 file mẫu công khai của hai dự án khác. Chưa thử với hóa đơn thật do các nhà cung cấp phát hành.
 - Trang đối chiếu mới thử với sổ giả: 2.000 hóa đơn và 4.835 dòng, gồm một sổ do Microsoft Excel lưu. Chưa thử với sổ xuất từ phần mềm kế toán. Chỉ so VND; kết quả để rà soát, không thay cho đối chiếu của kế toán.
+- Cần Chrome hoặc Edge từ bản 103, Firefox từ bản 113, Safari từ bản 16.4 (iPhone, iPad: iOS 16.4). Trình duyệt cũ hơn sẽ thấy thông báo. Đã thử trên Edge, Chrome, Firefox và WebKit trên Windows; chưa thử trên Safari và điện thoại thật.
 - Excel chỉ giữ chính xác 15 chữ số; số lớn hơn sẽ có cảnh báo.
 
 ## Quyền riêng tư

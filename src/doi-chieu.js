@@ -1,5 +1,6 @@
 (function () {
   'use strict';
+  if (window.QUA_CU) return;
   const H = window.HoaDon, $ = (id) => document.getElementById(id);
   const element = (tag, text, cls) => {
     const el = document.createElement(tag);

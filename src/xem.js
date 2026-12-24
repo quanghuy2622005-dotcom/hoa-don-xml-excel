@@ -1,5 +1,6 @@
 (function () {
   'use strict';
+  if (window.QUA_CU) return;
   const $ = (id) => document.getElementById(id);
   const numbers = new Intl.NumberFormat('vi-VN', { maximumSignificantDigits: 21 });
   const money = (v) => v == null ? '—' : numbers.format(v);

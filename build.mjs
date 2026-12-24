@@ -31,7 +31,7 @@ function build(page, style, app, output) {
     if (page === 'index.html') html = html.replace('</main>', '  <p>' + link + '</p>\n</main>');
   }
   const script = (compare ? js('doc-xlsx.js') + '\n' : page === 'xem.html' ? js('ky.js') + '\n' : '') + js(app);
-  for (const [mark, text] of [['/*STYLE*/', src(style)], ['/*CORE*/', compare ? compareCore() : page === 'xem.html' ? viewCore() : core], ['/*APP*/', script]]) {
+  for (const [mark, text] of [['/*STYLE*/', src(style)], ['/*OLD*/', js('cu.js')], ['/*CORE*/', compare ? compareCore() : page === 'xem.html' ? viewCore() : core], ['/*APP*/', script]]) {
     if (!html.includes(mark)) throw new Error('Thiếu dấu ' + mark);
     html = html.replace(mark, () => text);
   }

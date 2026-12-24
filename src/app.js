@@ -1,5 +1,6 @@
 (function () {
   'use strict';
+  if (window.QUA_CU) return;
   const $ = (id) => document.getElementById(id);
   const SHOW = 200;
   const saveLabel = $('save').textContent;

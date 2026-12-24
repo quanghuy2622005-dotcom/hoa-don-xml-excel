@@ -621,6 +621,29 @@ await test('Xem 10 không lỗi trang, không gửi tệp qua mạng', async () 
   assert.ok(await viewer.evaluate(() => fetch('https://example.com/').then(() => false, () => true)));
   assert.deepEqual(viewNetwork, []);
 });
+await test('trình duyệt quá cũ: báo rõ và khóa nút ở trang gộp, trang xem', async () => {
+  const old = { none: () => { delete window.DecompressionStream; },
+    gzip: () => { const D = window.DecompressionStream; window.DecompressionStream = function (f) { if (f === 'deflate-raw') throw new TypeError('Unsupported'); return new D(f); }; },
+    regexp: () => { const R = window.RegExp; window.RegExp = function (s, f) { if (/\(\?<!/.test(s)) throw new SyntaxError('invalid group'); return new R(s, f); }; } };
+  for (const file of ['index.html', 'xem-hoa-don.html']) for (const kind of ['none', 'gzip', 'regexp', 'syntax', 'new']) {
+    const c = await browser.newContext(), p = await c.newPage();
+    if (old[kind]) await p.addInitScript(old[kind]);
+    let html = readFileSync(join(root, 'docs', file), 'utf8');
+    // Bản cũ thật không đọc được cú pháp mới: làm hỏng hai khối mã chính, chỉ khối kiểm tra đứng đầu còn chạy.
+    if (kind === 'syntax') { let k = 0; html = html.replace(/<script>/g, (tag) => (k++ ? tag + 'var = ;' : tag)); assert.equal(k, 3); }
+    if (kind === 'syntax') await p.addInitScript(old.none);
+    p.setDefaultTimeout(5000);
+    await p.goto('about:blank'); // để hàm giả lập chạy trước trang
+    await p.setContent(html);
+    const box = p.locator('#quaCu');
+    if (kind === 'new') { assert.equal(await box.count(), 0); assert.equal(await p.evaluate(() => window.QUA_CU), undefined); }
+    else {
+      assert.match(await box.innerText(), /quá cũ.*103.*113.*16\.4/, file + ' ' + kind);
+      assert.equal(await p.locator('button:enabled, input:enabled, select:enabled').count(), 0, file + ' ' + kind);
+    }
+    await c.close();
+  }
+});
 await browser.close();
 console.log(`${pass} đạt, ${fail} trượt`);
 process.exit(fail ? 1 : 0);
