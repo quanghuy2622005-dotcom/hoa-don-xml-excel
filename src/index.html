@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Gộp hóa đơn điện tử XML thành Excel, chạy ngay trên máy</title>
+<meta name="description" content="Gộp nhiều hóa đơn điện tử XML hoặc ZIP thành một file Excel, tự dò sai mã số thuế, cộng sai tiền và hóa đơn trùng. Hóa đơn không rời khỏi máy của bạn.">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Gộp hóa đơn điện tử XML thành Excel</h1>
+    <p>Chọn file XML hoặc ZIP. Công cụ gộp thành một bảng kê .xlsx và chỉ ra hóa đơn cần xem lại.</p>
+  </header>
+
+  <section id="zone" aria-label="Chọn hóa đơn">
+    <p class="big">Kéo file hoặc thư mục vào đây</p>
+    <div class="actions">
+      <button type="button" id="btnFile" class="primary">Chọn file XML, ZIP</button>
+      <button type="button" id="btnDir">Chọn cả thư mục</button>
+    </div>
+    <input id="pick" type="file" multiple accept=".xml,.zip" hidden>
+    <input id="pickDir" type="file" webkitdirectory hidden>
+    <p class="quiet">Hóa đơn được đọc ngay trên máy bạn. Trang này tự chặn mọi kết nối gửi dữ liệu ra ngoài và dùng được khi ngắt mạng.</p>
+  </section>
+
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <section id="result" hidden>
+    <div class="bar">
+      <h2>Kết quả</h2>
+      <button type="button" id="save" class="primary">Tải file Excel</button>
+    </div>
+    <dl id="facts"></dl>
+    <p id="fxNote" class="quiet"></p>
+    <details id="noteBox" open>
+      <summary id="noteTitle"></summary>
+      <ul id="notes"></ul>
+      <p id="noteMore" class="quiet" hidden></p>
+    </details>
+    <div id="tableBox">
+      <div class="scroll" tabindex="0" role="region" aria-label="Danh sách hóa đơn">
+        <table>
+          <thead><tr><th>Ngày</th><th>Ký hiệu</th><th>Số</th><th>MST bán</th><th>Người bán</th><th class="n">Chưa thuế</th><th class="n">Thuế</th><th class="n">Tổng</th><th>Tiền tệ</th><th>Tình trạng</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p id="rowMore" class="quiet" hidden></p>
+    </div>
+  </section>
+
+  <section class="about">
+    <h2>Công cụ kiểm tra những gì</h2>
+    <ul>
+      <li>Tiền từng dòng, tiền thuế và tổng thanh toán có cộng khớp không.</li>
+      <li>Mã số thuế người bán, người mua có đúng định dạng và số kiểm tra không.</li>
+      <li>Hóa đơn trùng, hóa đơn cùng số nhưng khác nội dung.</li>
+      <li>Hóa đơn điều chỉnh, thay thế, thiếu mã cơ quan thuế hoặc thiếu chữ ký số.</li>
+    </ul>
+    <p><strong>Công cụ không xác thực chữ ký số và không tra trạng thái hóa đơn trên hệ thống của cơ quan thuế.</strong> Hãy tra cứu tại hoadondientu.gdt.gov.vn trước khi kê khai. Hóa đơn không bị cảnh báo vẫn có thể không hợp lệ.</p>
+  </section>
+</main>
+<script>/*CORE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

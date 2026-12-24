@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Dữ liệu giả để thử công cụ, không phải hóa đơn. -->
+<HDon>
+  <DLHDon Id="mau">
+    <TTChung><PBan>2.1.1</PBan><THDon>Hóa đơn giá trị gia tăng (mẫu thử)</THDon><KHMSHDon>1</KHMSHDon><KHHDon>C26TAA</KHHDon><SHDon>102</SHDon><NLap>2026-12-03</NLap><DVTTe>VND</DVTTe><TGia>1</TGia><HTTToan>TM/CK</HTTToan></TTChung>
+    <NDHDon>
+      <NBan><Ten>Công ty Mẫu Văn Phòng Phẩm</Ten><MST>9900000016</MST><DChi>Địa chỉ giả định</DChi></NBan>
+      <NMua><Ten>Công ty Mẫu Người Mua</Ten><MST>9900000030</MST><DChi>Địa chỉ giả định</DChi></NMua>
+      <DSHHDVu>
+        <HHDVu><TChat>1</TChat><STT>1</STT><THHDVu>Mực in</THHDVu><DVTinh>Hộp</DVTinh><SLuong>2</SLuong><DGia>850000</DGia><ThTien>1700000</ThTien><TSuat>10%</TSuat></HHDVu>
+      </DSHHDVu>
+      <TToan><THTTLTSuat><LTSuat><TSuat>10%</TSuat><ThTien>1700000</ThTien><TThue>170000</TThue></LTSuat></THTTLTSuat><TgTCThue>1700000</TgTCThue><TgTThue>170000</TgTThue><TgTTTBSo>1780000</TgTTTBSo></TToan>
+    </NDHDon>
+  </DLHDon>
+  <MCCQT>0000000000000000000000000000000102</MCCQT>
+  <DSCKS><NBan><Signature xmlns="http://www.w3.org/2000/09/xmldsig#"/></NBan></DSCKS>
+</HDon>

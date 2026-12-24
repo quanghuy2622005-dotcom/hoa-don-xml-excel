@@ -1,0 +1,240 @@
+// Kiểm thử trên Edge thật, dùng dữ liệu giả.
+// Chạy: PLAYWRIGHT=<thư mục chứa node_modules/playwright-core> node tests/run.mjs [thư mục xuất]
+import { createRequire } from 'node:module';
+import { deflateRawSync } from 'node:zlib';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import assert from 'node:assert/strict';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const out = resolve(process.argv[2] || join(root, 'tests', 'out'));
+mkdirSync(out, { recursive: true });
+const { chromium } = createRequire(join(resolve(process.env.PLAYWRIGHT || root), 'x.js'))('playwright-core');
+
+// ---- Dữ liệu giả ----
+const MST = (nine) => { const s = [31, 29, 23, 19, 17, 13, 7, 5, 3].reduce((a, k, i) => a + k * +nine[i], 0), c = 10 - (s % 11); return c === 10 ? null : nine + c; };
+const SELL = MST('010010910'), BUY = MST('030123456') || MST('030123457');
+assert.equal(SELL, '0100109106'); // đối chiếu với một MST công khai có thật
+const x = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+function invoice(o = {}) {
+  const c = { no: 1, date: '2026-12-01', serial: 'C26TAA', form: '1', cur: 'VND', sell: SELL, buy: BUY, name: 'Công ty Giả Định A', code: '00A1B2C3D4E5F60718293A4B5C6D7E8F90', sig: true, rel: '', extraT: '', wrap: (s) => s, ns: '', ...o };
+  const lines = c.lines || [{ q: 2, p: 500000, r: '10%' }, { q: 1, p: 250000, r: '8%' }];
+  const by = {}; let net = 0;
+  const L = lines.map((l, i) => { const a = l.a ?? (l.q === undefined ? '' : l.q * l.p); if (!['2', '4'].includes(l.k)) { const sgn = l.k === '3' ? -1 : 1; net += sgn * a; by[l.r] = (by[l.r] || 0) + sgn * a; }
+    return `<HHDVu><TChat>${l.k || 1}</TChat><STT>${i + 1}</STT><THHDVu>${x(l.n || 'Hàng ' + (i + 1))}</THHDVu><DVTinh>Cái</DVTinh><SLuong>${l.q ?? ''}</SLuong><DGia>${l.p ?? ''}</DGia><ThTien>${a ?? ''}</ThTien><TSuat>${l.r || ''}</TSuat></HHDVu>`; }).join('');
+  let tax = 0;
+  const R = Object.entries(by).map(([r, a]) => { const t = Math.round(a * (parseFloat(r) || 0)) / 100; tax += t; return `<LTSuat><TSuat>${r}</TSuat><ThTien>${a}</ThTien><TThue>${t}</TThue></LTSuat>`; }).join('');
+  const total = c.total ?? net + tax;
+  const s = `<HDon${c.ns}><DLHDon Id="d"><TTChung><PBan>2.1.0</PBan><THDon>Hóa đơn giá trị gia tăng</THDon><KHMSHDon>${c.form}</KHMSHDon><KHHDon>${c.serial}</KHHDon><SHDon>${c.no}</SHDon><NLap>${c.date}</NLap><DVTTe>${c.cur}</DVTTe><TGia>${c.fx || 1}</TGia><HTTToan>TM/CK</HTTToan>${c.rel}</TTChung><NDHDon><NBan><Ten>${x(c.name)}</Ten><MST>${c.sell}</MST><DChi>Hà Nội</DChi></NBan><NMua><Ten>Công ty Giả Định B</Ten><MST>${c.buy}</MST></NMua><DSHHDVu>${L}</DSHHDVu><TToan><THTTLTSuat>${R}</THTTLTSuat><TgTCThue>${c.netText ?? net}</TgTCThue><TgTThue>${tax}</TgTThue>${c.extraT}<TgTTTBSo>${total}</TgTTTBSo></TToan></NDHDon></DLHDon>${c.code ? `<MCCQT>${c.code}</MCCQT>` : ''}${c.sig ? '<DSCKS><NBan><Signature xmlns="http://www.w3.org/2000/09/xmldsig#"/></NBan></DSCKS>' : ''}</HDon>`;
+  return '<?xml version="1.0" encoding="UTF-8"?>' + c.wrap(s);
+}
+const crcT = Array.from({ length: 256 }, (_, i) => { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc = (b) => { let c = ~0; for (const v of b) c = crcT[(c ^ v) & 255] ^ (c >>> 8); return ~c >>> 0; };
+function zip(files, { store = false, breakCrc = false, flags = 0 } = {}) {
+  const a = [], d = []; let off = 0;
+  for (const [name, body] of files) {
+    const n = Buffer.from(name), raw = Buffer.from(body), z = store ? raw : deflateRawSync(raw), h = Buffer.alloc(30), e = Buffer.alloc(46), c = breakCrc ? 1 : crc(raw);
+    h.writeUInt32LE(0x04034b50); h.writeUInt16LE(store ? 0 : 8, 8); h.writeUInt32LE(c, 14); h.writeUInt32LE(z.length, 18); h.writeUInt32LE(raw.length, 22); h.writeUInt16LE(n.length, 26);
+    e.writeUInt32LE(0x02014b50); e.writeUInt16LE(flags, 8); e.writeUInt16LE(store ? 0 : 8, 10); e.writeUInt32LE(c, 16); e.writeUInt32LE(z.length, 20); e.writeUInt32LE(raw.length, 24); e.writeUInt16LE(n.length, 28); e.writeUInt32LE(off, 42);
+    a.push(h, n, z); d.push(e, n); off += 30 + n.length + z.length;
+  }
+  const D = Buffer.concat(d), t = Buffer.alloc(22); t.writeUInt32LE(0x06054b50); t.writeUInt16LE(files.length, 8); t.writeUInt16LE(files.length, 10); t.writeUInt32LE(D.length, 12); t.writeUInt32LE(off, 16);
+  return Buffer.concat([...a, D, t]);
+}
+const F = (name, body) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(body) });
+
+// ---- Trình duyệt ----
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1200, height: 900 } });
+const page = await ctx.newPage();
+const problems = [], requests = [];
+page.on('pageerror', (e) => problems.push(e.message));
+page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+page.on('request', (r) => { if (!/^(file|blob|data):/.test(r.url())) requests.push(r.url()); });
+await page.goto(pathToFileURL(join(root, 'dist', 'index.html')).href);
+
+const read = (files) => page.evaluate(async (fs) => {
+  const list = fs.map((f) => new File([Uint8Array.from(atob(f.b), (c) => c.charCodeAt(0))], f.n));
+  return HoaDon.readFiles(list);
+}, files.map((f) => ({ n: f.name, b: f.buffer.toString('base64') })));
+const msgs = (i) => i.issues.map((m) => m[1]).join(' | ');
+
+let pass = 0, fail = 0;
+async function test(name, fn) { try { await fn(); pass++; } catch (e) { fail++; console.log('TRƯỢT ' + name + '\n  ' + String(e.message).split('\n').slice(0, 12).join('\n  ')); } }
+
+await test('hóa đơn chuẩn: đúng số liệu, không cảnh báo', async () => {
+  const r = await read([F('a.xml', invoice())]), i = r.invoices[0];
+  assert.deepEqual([i.net, i.tax, i.total, i.date, i.no, i.sellerTax, i.lines.length, i.issues], [1250000, 120000, 1370000, '2026-12-01', '1', SELL, 2, []]);
+});
+await test('phong bì TDiep, tiền tố namespace, BOM, UTF-16', async () => {
+  const t = invoice({ no: 2, wrap: (s) => `<TDiep><TTChung><MLTDiep>200</MLTDiep></TTChung><DLieu>${s}</DLieu></TDiep>` });
+  const pre = invoice({ no: 3 }).replace(/<(\/?)(?!\?|Signature)([A-Za-z]+)/g, '<$1inv:$2').replace('<inv:HDon', '<inv:HDon xmlns:inv="urn:x"');
+  const r = await read([F('t.xml', t), F('n.xml', pre), F('b.xml', '\uFEFF' + invoice({ no: 4 })), F('u.xml', Buffer.from('\uFEFF' + invoice({ no: 5 }).replace('UTF-8', 'UTF-16'), 'utf16le'))]);
+  assert.deepEqual(r.errors, []); assert.deepEqual(r.invoices.map((i) => i.no), ['2', '3', '4', '5']); assert.ok(r.invoices.every((i) => !i.issues.length && i.total === 1370000));
+});
+await test('tổng sai, dòng sai, thuế sai đều bị báo', async () => {
+  const r = await read([F('1.xml', invoice({ no: 1, total: 1370100 })), F('2.xml', invoice({ no: 2 }).replace('<ThTien>250000</ThTien><TSuat>8%</TSuat></HHDVu>', '<ThTien>240000</ThTien><TSuat>8%</TSuat></HHDVu>')), F('3.xml', invoice({ no: 3 }).replace('<TThue>100000</TThue>', '<TThue>80000</TThue>'))]);
+  assert.match(msgs(r.invoices[0]), /khác tổng thanh toán/); assert.match(msgs(r.invoices[1]), /Cộng các dòng hàng/); assert.match(msgs(r.invoices[2]), /Thuế 10%/); assert.match(msgs(r.invoices[2]), /Cộng thuế từng/);
+});
+await test('lệch làm tròn 1 đồng không bị báo', async () => { const r = await read([F('1.xml', invoice({ total: 1370001 }))]); assert.deepEqual(r.invoices[0].issues, []); });
+await test('chiết khấu, khuyến mại, ghi chú, phí không gây báo nhầm', async () => {
+  const r = await read([F('1.xml', invoice({ lines: [{ q: 1, p: 1000000, r: '10%' }, { k: '3', a: 100000, r: '10%' }, { k: '2', q: 1, p: 50000, r: '10%' }, { k: '4', n: 'Ghi chú' }] })),
+    F('2.xml', invoice({ no: 2, total: 1380000, extraT: '<DSLPhi><LPhi><TLPhi>Phí</TLPhi><TPhi>10000</TPhi></LPhi></DSLPhi>' }))]);
+  assert.deepEqual(r.invoices.map((i) => i.issues), [[], []]); assert.equal(r.invoices[1].fees, 10000);
+});
+await test('mã số thuế', async () => {
+  const got = await page.evaluate((s) => [s, s + '-001', '012345678901', '0100109107', '12345', ''].map(HoaDon.taxCodeState), SELL);
+  assert.deepEqual(got, ['ok', 'ok', 'ok', 'checksum', 'format', 'format']);
+});
+await test('số mơ hồ không bị đoán', async () => {
+  assert.deepEqual(await page.evaluate(() => ['', '1.5', '-2', '1e3', '1,234,567', '1,234.5'].map(HoaDon.num)), [null, 1.5, -2, 1000, 1234567, 1234.5]);
+  assert.ok(await page.evaluate(() => ['1.234.567', '12,5', '1,234', 'abc', '1 000'].map(HoaDon.num).every(Number.isNaN)));
+  const r = await read([F('1.xml', invoice({ netText: '1.250.000' }))]); assert.equal(r.invoices[0].net, null); assert.match(msgs(r.invoices[0]), /Không đọc được số/);
+});
+await test('thiếu mã CQT, thiếu chữ ký, thiếu trường, ngày sai', async () => {
+  const r = await read([F('1.xml', invoice({ code: '', sig: false })), F('2.xml', invoice({ no: 2, serial: 'K26TAA', code: '' })), F('3.xml', invoice({ no: '', date: '2026-02-31' }))]);
+  const by = (n) => r.invoices.find((i) => i.source === n);
+  assert.match(msgs(by('1.xml')), /không thấy mã.*chữ ký số/); assert.deepEqual(by('2.xml').issues, []); assert.match(msgs(by('3.xml')), /số hóa đơn.*2026-02-31/);
+});
+await test('trùng hoàn toàn bỏ một, trùng số khác nội dung giữ cả hai', async () => {
+  const r = await read([F('a.xml', invoice()), F('b.xml', invoice()), F('c.xml', invoice({ no: '0001', lines: [{ q: 1, p: 9000, r: '10%' }] })), F('d.xml', invoice({ no: 1, sell: MST('010010911') || BUY }))]);
+  assert.equal(r.duplicates.length, 1); assert.equal(r.invoices.length, 3); assert.equal(r.invoices.filter((i) => /khác nội dung/.test(msgs(i))).length, 2);
+});
+await test('hóa đơn điều chỉnh được ghi chú', async () => {
+  const r = await read([F('1.xml', invoice({ rel: '<TTHDLQuan><TCHDon>2</TCHDon><KHMSHDCLQuan>1</KHMSHDCLQuan><KHHDCLQuan>C26TAA</KHHDCLQuan><SHDCLQuan>99</SHDCLQuan></TTHDLQuan>' }))]);
+  assert.equal(r.invoices[0].relNo, '1C26TAA - 99');
+});
+await test('ZIP nén, không nén, lồng nhau, có file khác', async () => {
+  const r = await read([F('a.zip', zip([['thư mục/1.xml', invoice({ no: 1 })], ['x.html', 'x'], ['con.zip', zip([['2.xml', invoice({ no: 2 })]], { store: true })]]))]);
+  assert.deepEqual([r.invoices.map((i) => i.no), r.errors, r.ignored], [['1', '2'], [], 1]); assert.equal(r.invoices[0].source, 'a.zip › thư mục/1.xml');
+});
+await test('file hỏng được báo, không làm mất file tốt', async () => {
+  const r = await read([F('ok.xml', invoice()), F('cat.xml', invoice().slice(0, 400)), F('khac.xml', '<a/>'), F('rong.xml', ''), F('crc.zip', zip([['1.xml', invoice()]], { breakCrc: true })), F('khoa.zip', zip([['1.xml', invoice()]], { flags: 1 })), F('do.zip', zip([['1.xml', invoice()]]).subarray(0, 300)),
+    F('dtd.xml', '<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>')]);
+  assert.equal(r.invoices.length, 1); assert.deepEqual(r.errors.map((e) => e.source).sort(), ['cat.xml', 'crc.zip › 1.xml', 'do.zip', 'dtd.xml', 'khac.xml', 'khoa.zip › 1.xml', 'rong.xml']);
+});
+await test('2.000 hóa đơn đọc và xuất trong 20 giây', async () => {
+  const t = Date.now(), files = Array.from({ length: 2000 }, (_, i) => [`${i}.xml`, invoice({ no: i + 1 })]);
+  const buf = zip(files).toString('base64');
+  const [n, size] = await page.evaluate(async (b) => { const r = await HoaDon.readFiles([new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], 'x.zip')]); return [r.invoices.length, HoaDon.toXlsx(r).size]; }, buf);
+  const s = (Date.now() - t) / 1000; assert.equal(n, 2000); assert.ok(size > 1e5); assert.ok(s < 20, s + ' giây'); console.log('  2.000 hóa đơn: ' + s.toFixed(1) + ' giây');
+});
+
+// ---- Lỗi do rà soát độc lập tìm ra ----
+const one = async (body) => (await read([F('1.xml', body)])).invoices[0];
+await test('RS1 cùng số khác tiền tệ, tỷ giá: giữ cả hai và báo', async () => {
+  for (const o of [{ cur: 'USD', fx: 25000 }, { fx: 2 }]) for (const flip of [0, 1]) {
+    const f = [F('a.xml', invoice()), F('b.xml', invoice(o))]; const r = await read(flip ? f.reverse() : f);
+    assert.equal(r.invoices.length, 2); assert.ok(r.invoices.every((i) => /khác nội dung/.test(msgs(i))));
+  }
+});
+await test('RS1b bản thiếu chữ ký: giữ bản đầy đủ, không cộng đôi', async () => {
+  for (const flip of [0, 1]) { const f = [F('a.xml', invoice()), F('b.xml', invoice({ sig: false, code: '' }))]; const r = await read(flip ? f.reverse() : f);
+    assert.deepEqual([r.invoices.length, r.invoices[0].source, r.duplicates[0].partial], [1, 'a.xml', true]); }
+});
+await test('RS2 MST khác dấu gạch, khoảng trắng vẫn là một', async () => {
+  const r = await read([SELL + '-001', SELL + '001', '010 010 9106-001'].map((sell, i) => F(i + '.xml', invoice({ sell })))); assert.deepEqual([r.invoices.length, r.duplicates.length], [1, 2]);
+});
+await test('RS3 thiếu loại tiền không tự thành VND', async () => {
+  const i = await one(invoice().replace('<DVTTe>VND</DVTTe>', '')); assert.equal(i.currency, ''); assert.match(msgs(i), /loại tiền/);
+});
+await test('RS5 thiếu tổng thuế vẫn đối chiếu được', async () => {
+  const i = await one(invoice({ total: 999999 }).replace(/<TgTThue>.*?<\/TgTThue>/, '')); assert.match(msgs(i), /Thiếu tổng tiền thuế/); assert.match(msgs(i), /khác tổng thanh toán/);
+});
+await test('RS6 số vô hạn, số quá 15 chữ số', async () => {
+  const a = await one(invoice({ total: '1e309' })); assert.equal(a.total, null); assert.match(msgs(a), /Không đọc được số/);
+  assert.match(msgs(await one(invoice({ total: '9007199254740993' }))), /15 chữ số/);
+});
+await test('RS7 nhóm thuế suất lệch với dòng hàng', async () => {
+  const i = await one(invoice({ lines: [{ q: 1, p: 100000, r: '10%' }] }).replace('<LTSuat><TSuat>10%</TSuat><ThTien>100000<', '<LTSuat><TSuat>5%</TSuat><ThTien>200000<')); assert.match(msgs(i), /theo thuế suất/); assert.match(msgs(i), /Thuế suất 5%/);
+});
+await test('RS8 số lượng × đơn giá, dòng thiếu thành tiền', async () => {
+  assert.match(msgs(await one(invoice({ lines: [{ q: 3, p: 100000, a: 100000, r: '10%' }] }))), /số lượng × đơn giá/);
+  assert.match(msgs(await one(invoice().replace('<ThTien>250000</ThTien><TSuat>8%</TSuat></HHDVu>', '<TSuat>8%</TSuat></HHDVu>'))), /thiếu thành tiền/);
+  assert.deepEqual((await one(invoice({ lines: [{ q: 7, p: 14285.71, a: 100000, r: '10%' }, { q: 1.5, p: 33333, a: 50000, r: '10%' }] }))).issues, []); // đơn giá đã làm tròn
+});
+await test('RS9 một file nhiều hóa đơn, có bản thiếu nội dung', async () => {
+  const w = (n) => invoice({ no: n }).replace(/<\?xml.*?\?>/, ''); const r = await read([F('m.xml', '<DS>' + w(21) + w(22).replace(/<NDHDon>.*<\/NDHDon>/, '') + w(23) + '</DS>')]);
+  assert.deepEqual(r.invoices.map((i) => i.no), ['21', '23']); assert.match(r.errors[0].message, /số 22/);
+});
+await test('RS10 mọi ZIP hỏng đều được báo', async () => {
+  const r = await read([F('rong.zip', ''), F('chu.zip', 'abc'), F('pk.zip', 'PK'), F('khong-xml.zip', zip([['a.txt', 'x']])), F('me.zip', zip([['con.zip', 'hỏng'], ['1.xml', invoice()]]))]);
+  assert.equal(r.invoices.length, 1); assert.deepEqual(r.errors.map((e) => e.source).sort(), ['chu.zip', 'khong-xml.zip', 'me.zip › con.zip', 'pk.zip', 'rong.zip']);
+});
+await test('RS11 cộng tổng chính xác', async () => {
+  assert.deepEqual(await page.evaluate(() => [HoaDon.sum([...Array(10).fill(91e13), 1, ...Array(10).fill(-91e13)]), HoaDon.sum([0.1, 0.2]), HoaDon.sum([-0.5, null, 0.25]), HoaDon.sum([])]), [1, 0.3, -0.25, 0]);
+});
+await test('RS12 UTF-16BE không BOM, chữ encoding trong chú thích', async () => {
+  const be = Buffer.from(invoice({ no: 26 }).replace('UTF-8', 'UTF-16BE'), 'utf16le').swap16(); const r = await read([F('be.xml', be), F('c.xml', invoice({ no: 25 }).replace(' encoding="UTF-8"?>', '?><!-- encoding="la" -->'))]);
+  assert.deepEqual([r.errors, r.invoices.map((i) => i.no)], [[], ['25', '26']]);
+});
+await test('RS14 ngày sai định dạng, ngày có giờ', async () => {
+  const f = async (date) => (await one(invoice({ date }))).date; assert.deepEqual([await f('2026-12-12sai'), await f('2026-12-12T08:00:00'), await f('2026-11-30T17:30:00Z'), await f('2026-12-12+07:00')], [null, '2026-12-12', '2026-11-30', '2026-12-12']);
+  assert.match(msgs(await one(invoice({ date: '2026-11-30T17:30:00Z' }))), /kèm giờ/);
+});
+await test('RS4, RS13 khóa chọn file khi đang đọc, hiện nhãn Lưu ý', async () => {
+  const many = zip(Array.from({ length: 1500 }, (_, i) => [i + '.xml', invoice({ no: i + 1 })]));
+  await page.setInputFiles('#pick', [F('nhieu.zip', many)]); assert.deepEqual(await page.evaluate(() => {
+    const locked = ['btnFile', 'btnDir', 'pick', 'pickDir'].every((i) => document.getElementById(i).disabled); const d = new DataTransfer(); d.items.add(new File(['x'], 'x.xml')); dispatchEvent(new DragEvent('drop', { dataTransfer: d })); return locked; }), true);
+  await page.waitForFunction(() => !document.getElementById('btnFile').disabled); assert.match(await page.locator('#status').innerText(), /chưa được xử lý/);
+  await page.setInputFiles('#pick', [F('dc.xml', invoice({ rel: '<TTHDLQuan><SHDCLQuan>9</SHDCLQuan></TTHDLQuan>' }))]); await page.waitForFunction(() => document.querySelectorAll('#rows tr').length === 1); assert.match(await page.locator('#rows').innerText(), /Lưu ý/);
+});
+
+// ---- Đối chiếu Quyết định 1233/QĐ-CT ----
+const REL = (k, s) => ({ rel: `<TTHDLQuan><TCHDon>${k}</TCHDon>${s}</TTHDLQuan>` });
+const OF = (n) => `<KHMSHDCLQuan>1</KHMSHDCLQuan><KHHDCLQuan>C26TAA</KHHDCLQuan><SHDCLQuan>${n}</SHDCLQuan>`;
+await test('QD1 khác số bảng kê thì không coi là trùng', async () => {
+  const r = await read(['BK01', 'BK02'].map((b, i) => F(i + '.xml', invoice(REL(3, `<SBKCLQuan>${b}</SBKCLQuan>`))))); assert.equal(r.invoices.length, 2); assert.match(msgs(r.invoices[0]), /Bảng kê BK01/); assert.match(msgs(r.invoices[0]), /khác nội dung/);
+});
+await test('QD2 số 21 chữ số không làm hỏng hóa đơn khác', async () => {
+  const r = await read([F('a.xml', invoice()), F('b.xml', invoice({ no: 2, total: '999999999999999999999' })), F('c.xml', invoice({ no: 3, netText: '12345678901234.123456' }))]); assert.equal(r.invoices.length, 3);
+  assert.match(msgs(r.invoices[1]), /Không đọc được số|15 chữ số/); assert.match(msgs(r.invoices[2]), /15 chữ số/); assert.ok(await page.evaluate(async (b) => HoaDon.toXlsx(await HoaDon.readFiles([new File([b], 'b.xml')])).size > 0, invoice({ total: '999999999999999999999' })));
+});
+await test('QD3 điều chỉnh không có phần tiền', async () => { const i = await one(invoice(REL(2, OF(9))).replace(/<TToan>.*<\/TToan>/, '')); assert.deepEqual([...new Set(i.issues.map((m) => m[0]))], ['Lưu ý']); });
+await test('QD4 máy tính tiền: không cần ký, mã M; mã sai dạng bị báo', async () => {
+  assert.deepEqual((await one(invoice({ serial: 'C26MAA', code: 'M1-26-ABCDE-00000000001', sig: false }))).issues, []);
+  assert.match(msgs(await one(invoice({ code: 'X' }))), /không đúng dạng/); assert.match(msgs(await one(invoice({ code: 'M1-26-ABCDE-00000000001' }))), /không đúng dạng/);
+  assert.match(msgs(await one(invoice().replace('<DSCKS><NBan>', '<DSCKS><NMua>').replace('</NBan></DSCKS>', '</NMua></DSCKS>'))), /chữ ký số của người bán/);
+});
+await test('QD5 MST đuôi 000, toàn số 0; năm và dạng ký hiệu', async () => {
+  assert.deepEqual(await page.evaluate((s) => [s + '-000', '000000000000', '0000000000'].map(HoaDon.taxCodeState), SELL), ['format', 'format', 'format']);
+  assert.match(msgs(await one(invoice({ date: '2025-12-01' }))), /Năm trong ký hiệu/); assert.match(msgs(await one(invoice({ serial: 'AA/26E' }))), /không đúng dạng/);
+});
+await test('QD6 bản gốc và bản thay thế cùng lô đều bị báo', async () => {
+  const r = await read([F('goc.xml', invoice({ no: '0000005' })), F('moi.xml', invoice({ no: 6, ...REL(1, OF(5)) }))]); assert.ok(r.invoices.every((i) => /cộng cả hai/.test(msgs(i))));
+});
+await test('QD7 điều chỉnh giảm số âm, hóa đơn bán hàng không thuế', async () => {
+  assert.ok((await one(invoice({ lines: [{ q: -2, p: 50000, r: '10%' }], ...REL(2, OF(9)) }))).issues.every((m) => m[0] === 'Lưu ý'));
+  const sale = invoice({ form: '2', lines: [{ q: 2, p: 50000 }] }).replace(/<THTTLTSuat>.*<\/THTTLTSuat><TgTCThue>.*<\/TgTThue>/, '').replace(/<TgTTTBSo>.*?</, '<TgTTTBSo>100000<');
+  assert.deepEqual((await one(sale)).issues, []); assert.match(msgs(await one(sale.replace('<TgTTTBSo>100000', '<TgTTTBSo>90000'))), /khác tổng/);
+});
+await test('QD8 không trừ một khoản chiết khấu hai lần', async () => {
+  const i = await one(invoice({ lines: [{ q: 1, p: 100000, r: '10%' }, { k: '3', a: 10000, r: '10%' }], netText: 80000, extraT: '<TTCKTMai>10000</TTCKTMai>' })); assert.match(msgs(i), /Cộng các dòng hàng/);
+});
+await test('QD9 phiếu xuất kho không cộng vào tổng', async () => {
+  const n = await page.evaluate(async ([a, b]) => { const r = await HoaDon.readFiles([new File([a], 'a.xml'), new File([b], 'b.xml')]); return HoaDon.buildSheets(r)[0].rows.at(-1)[14].v; }, [invoice(), invoice({ form: '6', no: 2 })]); assert.equal(n, 1370000);
+});
+
+// ---- Giao diện, tải file, đối chiếu bằng openpyxl ở check_xlsx.py ----
+await test('giao diện: chọn file, xem cảnh báo, tải Excel', async () => {
+  await page.setInputFiles('#pick', [F('tot.xml', invoice({ no: '00000012', name: '=HYPERLINK("http://x","bấm") & <b>' })), F('sai.xml', invoice({ no: 13, date: '2026-12-02', total: 999 })),
+    F('usd.xml', invoice({ no: 14, date: '2026-12-03', cur: 'USD', fx: 25810, lines: [{ q: 1.5, p: 10.5, r: '0%' }] })), F('hong.xml', '<a>'), F('trung.xml', invoice({ no: 13, date: '2026-12-02', total: 999 }))]);
+  await page.waitForSelector('#result:not([hidden])');
+  assert.equal(await page.locator('#rows tr').count(), 3);
+  assert.match(await page.locator('#facts').innerText(), /Cần kiểm tra\s+1\s+File không đọc được\s+1\s+Bản trùng đã bỏ\s+1/);
+  assert.equal(await page.locator('#rows b').count(), 0); assert.ok(await page.locator('#fxNote').isVisible());
+  await page.screenshot({ path: join(out, 'sang.png'), fullPage: true });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#save')]);
+  assert.match(dl.suggestedFilename(), /^bang-ke-hoa-don-\d{8}-\d{4}\.xlsx$/); await dl.saveAs(join(out, 'ket-qua.xlsx'));
+  await page.emulateMedia({ colorScheme: 'dark' }); await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'tràn ngang trên điện thoại');
+  await page.screenshot({ path: join(out, 'toi-dien-thoai.png'), fullPage: true });
+});
+await test('không lỗi trang, không gọi mạng', async () => { assert.deepEqual(problems, []); assert.deepEqual(requests, []); });
+await test('CSP chặn được việc gửi dữ liệu ra ngoài', async () => {
+  const blocked = await page.evaluate(() => fetch('https://example.com/').then(() => false, () => true)); assert.ok(blocked); assert.deepEqual(requests, []);
+});
+await browser.close();
+console.log(`${pass} đạt, ${fail} trượt`);
+process.exit(fail ? 1 : 0);
