@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
+import { crc32 } from 'node:zlib';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const big = process.argv[2] && resolve(process.argv[2]);
@@ -274,6 +275,78 @@ await test('DC28 báo khi chọn nhầm mua vào, bán ra; kết quả nhận ti
   assert.match(await page.locator('#caution').innerText(), /Có 1 hóa đơn có vẻ là bán ra/);
   await run(X({ buy: '' }, { no: 2, buy: '' }), list); assert.ok(await page.locator('#caution').isHidden());
   assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Kết quả đối chiếu');
+});
+// Sổ .xlsx nhỏ, ghi thẳng XML đúng như Excel lưu. rows là chuỗi các thẻ <row>.
+function sach(rows, { d1904 = 0, merge = '' } = {}) {
+  const P = 'http://schemas.openxmlformats.org/', R = P + 'officeDocument/2006/relationships', M = P + 'spreadsheetml/2006/main';
+  const parts = Object.entries({
+    'xl/workbook.xml': `<workbook xmlns="${M}" xmlns:r="${R}"><workbookPr date1904="${d1904}"/><sheets><sheet name="So" sheetId="1" r:id="r1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<Relationships xmlns="${P}package/2006/relationships"><Relationship Id="r1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+    'xl/worksheets/sheet1.xml': `<worksheet xmlns="${M}"><sheetData>${rows}</sheetData>${merge}</worksheet>`,
+  });
+  const body = [], dir = []; let at = 0;
+  for (const [name, text] of parts) {
+    const n = Buffer.from(name), d = Buffer.from(text), h = Buffer.alloc(30), c = Buffer.alloc(46);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt32LE(crc32(d), 14); h.writeUInt32LE(d.length, 18); h.writeUInt32LE(d.length, 22); h.writeUInt16LE(n.length, 26);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); h.copy(c, 6, 4, 30); c.writeUInt32LE(at, 42);
+    body.push(h, n, d); dir.push(c, n); at += 30 + n.length + d.length;
+  }
+  const cd = Buffer.concat(dir), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(parts.length, 8); end.writeUInt16LE(parts.length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(at, 16);
+  return F('so.xlsx', Buffer.concat([...body, cd, end]));
+}
+const chu = (...l) => '<row>' + l.map((v) => (v === null ? '<c/>' : typeof v === 'number' ? `<c><v>${v}</v></c>` : v.startsWith('<') ? v : `<c t="inlineStr"><is><t>${v}</t></is></c>`)).join('') + '</row>';
+const NGAY = 'Số hóa đơn;MST;Ngày;Tổng tiền';
+await test('DC30 dòng sau để trống số hóa đơn: gợi ý, không tự ghép', async () => {
+  const g = await run(X({}, { no: 2 }), so([`1;${A};C26TAA;;600.000;60.000;660.000`, ';;;;300.000;30.000;330.000', ';;;;100.000;10.000;110.000', `2;${A};C26TAA;;600.000;60.000;660.000`, ';;;;1;0;1']));
+  assert.deepEqual(g, { diff: 2, none: 3 });
+  const notes = (await rows('diff')).map((r) => r['Ghi chú']);
+  assert.match(notes[0], /Dòng sổ 3 đến 4 ngay bên dưới để trống số hóa đơn; cộng vào thì khớp/); assert.doesNotMatch(notes[1], /bên dưới/);
+});
+await test('CL01 ngày kèm giờ, năm hai chữ số, ngày không đọc được: không báo Khớp khi có thể khác năm', async () => {
+  for (const d of ['01/12/2025 00:00:00', '01/12/25', 'tháng 12']) assert.deepEqual(await run(X({}), so([`1;${A};${d};1.100.000`], NGAY)), { unsure: 1 }, d);
+  for (const d of ['01/12/2026 08:30', '01/12/26', '']) assert.deepEqual(await run(X({}), so([`1;${A};${d};1.100.000`], NGAY)), { ok: 1 }, d);
+});
+await test('CL02 (500,000) trong ngoặc không bị đọc thành -500', async () => {
+  const f = X({ net: null, tax: null, total: -500000 });
+  assert.deepEqual(await run(f, so([`1;${A};(500,000)`], 'Số hóa đơn;MST;Tổng tiền')), { ok: 1 });
+  assert.deepEqual(await run(f, so([`1;${A};(500.000)`], 'Số hóa đơn;MST;Tổng tiền')), { ok: 1 });
+  assert.deepEqual(await run(f, so([`1;${A};(500,000)`], 'Số hóa đơn;MST;Tổng tiền'), { set: { decimal: 'vi' } }), { unsure: 1 });
+});
+await test('CL03 nhiễu nhị phân của Excel không thành Lệch tiền, lệch 0,01 vẫn báo', async () => {
+  const head = chu('Số hóa đơn', 'MST', 'Tổng tiền'), f = X({ total: 3300000 });
+  assert.deepEqual(await run(f, sach(head + chu(1, A, '<c><f>3000000*1.1</f><v>3300000.0000000005</v></c>'))), { ok: 1 });
+  assert.deepEqual(await run(f, sach(head + chu(1, A, 3300000.01))), { diff: 1 });
+});
+await test('CL04 công thức cho kết quả rỗng là ô trống, công thức chưa tính vẫn báo', async () => {
+  const head = chu('Số hóa đơn', 'MST', 'Tổng tiền'), e = '<c t="str"><f>IF(J9="","",J9)</f><v/></c>', no = '<c><f>J9</f><v/></c>';
+  assert.deepEqual(await run(X({}), sach(head + chu(1, A, 1100000) + chu(e, e, e).repeat(20))), { ok: 1 });
+  assert.deepEqual(await run(X({}), sach(head + chu(1, A, no))), { unsure: 1 });
+});
+await test('CL05 ngày để dạng số của Excel, cả hệ 1904', async () => {
+  const head = chu('Số hóa đơn', 'MST', 'Ngày', 'Tổng tiền');
+  for (const [n, d1904, want] of [[46357, 0, 'ok'], [45992, 0, 'unsure'], [44895, 1, 'ok']]) assert.deepEqual(await run(X({}), sach(head + chu(1, A, n, 1100000), { d1904 })), { [want]: 1 }, n + '/' + d1904);
+});
+await test('CL06 tiền công, cống không phải dòng cộng; dòng Cộng trong nhóm ô gộp không bị cộng thêm', async () => {
+  const head = 'Số hóa đơn;Diễn giải;Tổng tiền';
+  assert.deepEqual(await run(X({}, { no: 2 }), so(['1;Công tháng 12;1.100.000', '2;Cống;1.100.000', ';Cộng tháng 12;2.200.000'], head)), { unsure: 2, none: 1 });
+  const rows = chu('Số hóa đơn', 'MST', 'Diễn giải', 'Tổng tiền') + chu(1, A, 'Hàng', 600000) + chu(null, null, 'Hàng', 500000) + chu(null, null, 'Cộng', 1100000);
+  assert.deepEqual(await run(X({}), sach(rows, { merge: '<mergeCells><mergeCell ref="A2:A4"/><mergeCell ref="B2:B4"/></mergeCells>' })), { none: 1, ok: 1 });
+});
+await test('CL07 mẫu số 1 và 2 không bị coi là một hóa đơn', async () => {
+  const r = (s) => good.replace('C26TAA', s);
+  assert.deepEqual(await run(X({}), so([r('2C26TAA')])), { unsure: 1 });
+  assert.deepEqual(await run(X({}), so([r('1C26TAA'), r('2C26TAA')])), { right: 1, ok: 1 });
+});
+await test('CL08 CSV chấm phẩy có tiền kiểu 1,000,000 vẫn tách đúng cột', async () => {
+  const l = [1, 2, 3, 4, 5].map((no) => `${no};${A};1,000,000;100,000;1,100,000`);
+  assert.deepEqual(await run(X(...[1, 2, 3, 4, 5].map((no) => ({ no }))), so(l, 'Số hóa đơn;MST;Tiền chưa thuế;Tiền thuế;Tổng tiền')), { ok: 5 });
+  assert.deepEqual(await run(X({}), so([`1,${A},"1,000,000","100,000","1,100,000"`], 'Số hóa đơn,MST,Tiền chưa thuế,Tiền thuế,Tổng tiền')), { ok: 1 });
+});
+await test('CL09 MST chi nhánh mất số 0, tên đồng tiền, trạng thái phủ định', async () => {
+  const head = HEAD + ';Tiền tệ;Trạng thái';
+  const g = await run(X({ sell: A + '-001' }), so([good.replace(A, '100109106001') + ';Đồng Việt Nam;Không bị hủy'], head));
+  assert.deepEqual(g, { ok: 1 });
 });
 if (big && existsSync(join(big, 'mong-doi.json'))) {
   const want = JSON.parse(readFileSync(join(big, 'mong-doi.json'), 'utf8'));

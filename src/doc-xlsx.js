@@ -2,9 +2,12 @@
 (function () {
   'use strict';
   const H = window.HoaDon;
+  // Trang tính lớn hơn nhiều so với một XML hóa đơn: 100.000 dòng, 12 cột chiếm khoảng 42 MB.
+  H.LIMITS.entryBytes = 100 * 1024 * 1024;
   const fail = (message) => { throw new Error(message); };
   const all = (el, name) => Array.from(el.getElementsByTagNameNS('*', name));
   const first = (el, name) => el.getElementsByTagNameNS('*', name)[0];
+  const child = (el, name) => { for (let c = el.firstElementChild; c; c = c.nextElementSibling) if (c.localName === name) return c; return null; };
   const attr = (el, key) => el.getAttribute(key) || '';
   const rich = (el) => all(el, 't').filter((t) => ['r', 'si', 'is'].includes(t.parentElement.localName))
     .map((t) => t.textContent).join('').replace(/_x([0-9a-f]{4})_/gi, (_, code) => String.fromCharCode(parseInt(code, 16)));
@@ -41,9 +44,12 @@
     const list = [], byRow = new Map();
     let rowNo = 0, formulas = 0, missing = 0, errors = 0;
     function read(c) {
-      const t = attr(c, 't'), v = first(c, 'v')?.textContent ?? '';
-      if (first(c, 'f')) {
+      if (!c.firstElementChild) return null;
+      const t = attr(c, 't'), box = child(c, 'v'), v = box?.textContent ?? '';
+      if (child(c, 'f')) {
         formulas++;
+        // Excel ghi kết quả rỗng của =IF(A2="","",…) thành t="str" kèm <v/>. Đó là ô trống đã tính, không phải thiếu kết quả.
+        if (v === '' && box && t === 'str') return null;
         if (v === '') { missing++; return badCell('Công thức chưa có giá trị lưu sẵn'); }
       }
       if (t === 'inlineStr') return { v: rich(c) };
@@ -58,7 +64,8 @@
       if (f?.day) return date(num, epoch);
       if (Math.abs(num) >= 1e15) return badCell('Số quá dài, hãy lưu dưới dạng chữ', v);
       if (f?.pad && Number.isInteger(num) && num >= 0) return { v: String(num).padStart(f.pad, '0') };
-      return { v: num };
+      // Excel chỉ giữ 15 chữ số có nghĩa, phần sau là nhiễu nhị phân: =3000000*1.1 được lưu là 3300000.0000000005.
+      return { v: Number(num.toPrecision(15)) };
     }
     for (const r of all(data, 'row')) {
       const n = +attr(r, 'r') || rowNo + 1;
@@ -100,7 +107,7 @@
     if (missing) notes.push(missing + ' công thức chưa có giá trị lưu sẵn.');
     if (errors) notes.push(errors + ' ô lỗi hoặc thiếu kết quả.');
     if (merges.length) notes.push('Sổ có ô gộp. Tiền trong ô gộp chỉ tính một lần.');
-    return { list, notes };
+    return { list, notes, epoch };
   }
 
   async function xlsx(bytes) {
@@ -111,6 +118,7 @@
     async function part(name) {
       const entry = files.get(name);
       if (!entry) fail('Sổ thiếu thành phần ' + name + '. Hãy lưu lại dạng .xlsx.');
+      if (entry.size > H.LIMITS.entryBytes) fail('Trang tính quá lớn, hơn 100 MB sau khi giải nén. Hãy tách sổ theo tháng hoặc quý.');
       const text = H.decodeXml(await H.readEntry(bytes, entry));
       if (/<!DOCTYPE/i.test(text)) fail('Không đọc thành phần XML có DOCTYPE.');
       const doc = new DOMParser().parseFromString(text, 'application/xml');
@@ -157,16 +165,22 @@
     catch { fail('Không đọc được bảng mã. Hãy lưu CSV dưới dạng UTF-8 hoặc UTF-16.'); }
     const sep = /^sep=([;,\t])(?:\r\n?|\n)/i.exec(text);
     if (sep) text = text.slice(sep[0].length);
-    const choices = [';', '\t', ','], counts = [0, 0, 0];
-    let quoted = false, seen = 0;
-    for (let i = 0; i < text.length && seen < 30; i++) {
+    // Dấu phân cách có số lần xuất hiện giống nhau trên nhiều dòng nhất. Đếm tổng sẽ nhầm khi tiền ghi 1,000,000.
+    const choices = [';', '\t', ','], perLine = [];
+    let quoted = false, counts = [0, 0, 0];
+    for (let i = 0; i <= text.length && perLine.length < 30; i++) {
       if (text[i] === '"') quoted = !quoted;
-      if (quoted) continue;
+      if (quoted && i < text.length) continue;
       const k = choices.indexOf(text[i]);
       if (k >= 0) counts[k]++;
-      if (text[i] === '\n') seen++;
+      if (text[i] === '\n' || i === text.length) { perLine.push(counts); counts = [0, 0, 0]; }
     }
-    const delim = sep ? sep[1] : choices[counts.indexOf(Math.max(...counts))];
+    const steady = choices.map((_, k) => {
+      const seen = new Map();
+      for (const c of perLine) if (c[k]) seen.set(c[k], (seen.get(c[k]) || 0) + 1);
+      return Math.max(0, ...seen.values());
+    });
+    const delim = sep ? sep[1] : choices[steady.indexOf(Math.max(...steady))];
     function load(d = delim) {
       const list = [];
       let field = '', row = [], inside = false, n = sep ? 2 : 1;

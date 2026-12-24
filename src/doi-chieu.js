@@ -74,19 +74,21 @@
     if (typeof v === 'number') return v;
     let s = clean(v).replace(/\s*(vnđ|vnd|đồng|đ|₫)$/i, '').replace(/(\d)[\s\u00a0\u202f](?=\d{3}(\D|$))/g, '$1');
     if (/^-+$/.test(s)) return 0;
+    if (/^\(\s*\d.*\)$/.test(s)) s = '-' + s.slice(1, -1).trim();
     // "1,234" trong kiểu 1.234,56 gần như chắc chắn là chọn nhầm kiểu số.
     if ((en ? /^[+-]?\d{1,3}\.\d{3}$/ : /^[+-]?\d{1,3},\d{3}$/).test(s)) return null;
-    if (/^\(.*\)$/.test(s)) s = '-' + s.slice(1, -1);
     if (!en) s = s.replace(/[.,]/g, (x) => x === '.' ? ',' : '.');
     if (!/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(s)) return null;
     const num = s.replace(/,/g, '');
     if (num.replace(/\D/g, '').replace(/^0+/, '').length > 15 || Math.abs(+num) >= 1e15) return null;
     return +num;
   }
-  function parseDate(v) {
-    const s = clean(v);
-    const m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(s);
-    const iso = m ? [m[3], m[2].padStart(2, '0'), m[1].padStart(2, '0')].join('-') : s.split(/[ T]/)[0];
+  function parseDate(v, epoch) {
+    let s = clean(v);
+    // Ô ngày để định dạng General chỉ còn số ngày của Excel, ví dụ 46357 là 01/12/2026.
+    if (/^\d{5}(\.\d+)?$/.test(s) && +s > 30000 && +s < 80000) s = new Date(Date.UTC(1899, 11, 30) + (Math.floor(+s) + (epoch ? 1462 : 0)) * 86400000).toISOString().slice(0, 10);
+    const m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})(?:[ T]+\d{1,2}:.*)?$/.exec(s);
+    const iso = m ? [m[3].padStart(4, '20'), m[2].padStart(2, '0'), m[1].padStart(2, '0')].join('-') : s.split(/[ T]/)[0];
     const d = new Date(iso + 'T00:00:00Z');
     return Number.isFinite(+d) && d.toISOString().slice(0, 10) === iso ? iso : '';
   }
@@ -177,9 +179,9 @@
     message(s, 'Đang đọc trang tính…');
     try {
       const active = s.sheets[+s.sheet.value];
-      const { list, notes } = await active.load(s.delim?.value);
+      const { list, notes, epoch } = await active.load(s.delim?.value);
       if (s.revision !== ticket) return;
-      s.rows = list; s.notes = notes; s.sheetName = active.name;
+      s.rows = list; s.notes = notes; s.epoch = epoch; s.sheetName = active.name;
       s.header.value = guessHeader(list);
       if (!list.length) fail('Trang trống. Hãy chọn trang khác.');
       columns(s);
@@ -286,9 +288,12 @@
     ok: 'Số hóa đơn, MST và các cột tiền đã chọn đều khớp.',
   };
   const serialKey = (v) => series(v).replace(/^[1-9](?=[CK]\d{2}[A-Z])/, '');
-  // Excel hay làm mất số 0 đầu của MST 10 số và mã định danh 12 số.
-  const taxKey = (v) => { const s = taxId(v); return /^(\d{9}|\d{11})$/.test(s) ? '0' + s : s; };
-  const foreign = (v) => { const s = fold(v); return s && !/^(vnd|d|dong|viet nam dong)$/.test(s); };
+  // Excel hay làm mất số 0 đầu của MST 10 số, MST chi nhánh 13 số và mã định danh 12 số (mã này luôn bắt đầu bằng 0).
+  const taxKey = (v) => { const s = taxId(v); return /^(\d{9}|\d{11}|[1-9]\d{11})$/.test(s) ? '0' + s : s; };
+  const foreign = (v) => { const s = fold(v); return s && !/^(vnd|d|dong|viet nam dong|dong viet nam)$/.test(s); };
+
+  // Bỏ dấu thì "Công tháng 12" (tiền công) và "Cống" giống "Cộng", nên phải xem lại chữ gốc.
+  const totalWord = (v) => /^[^\p{L}]*(t[oổ]ng|c[oộ]ng)(?!\p{L})/iu.test(clean(v).normalize('NFC'));
 
   function xmlRecords(s) {
     const mstKey = $('mode').value === 'buyer' ? 'buyerTax' : 'sellerTax';
@@ -319,7 +324,7 @@
         return clean(c.v);
       }
       r.no = pick('no'); r.mst = pick('mst'); r.serial = pick('serial'); r.form = pick('form');
-      r.rawDate = pick('date'); r.date = parseDate(r.rawDate);
+      r.rawDate = pick('date'); r.date = parseDate(r.rawDate, s.epoch);
       for (const k of moneyKeys) {
         const c = at[k] == null ? null : cells[at[k]];
         r[k] = null;
@@ -330,7 +335,7 @@
         if (r[k] === null) r.bad.push(names[k].toLowerCase() + ' không đọc được: ' + clean(c.v).slice(0, 30));
       }
       const currency = pick('currency'), status = fold(pick('status'));
-      const total = !r.mst && cells.some((c) => c && !c.err && /^(tong|cong|tong cong|cong (phat sinh|thang|quy|nam|mang sang|chuyen sang).*)$|^tong (cong|so)(?! ty)/.test(fold(c.v)));
+      const total = (!r.mst || cells[at.mst].inherited) && cells.some((c) => c && !c.err && !c.inherited && totalWord(c.v) && /^(tong|cong|tong cong|cong (phat sinh|thang|quy|nam|mang sang|chuyen sang).*)$|^tong (cong|so)(?! ty)/.test(fold(c.v)));
       const filled = cells.map((c) => clean(raw(c))).filter(Boolean);
       // Mẫu bảng kê có dòng [1] [2] [3]… ngay dưới tiêu đề.
       const ruler = filled.length > 3 && filled.every((v, k) => /^[[(]?\d{1,2}[\])]?$/.test(v) && (!k || +v.replace(/\D/g, '') === +filled[k - 1].replace(/\D/g, '') + 1));
@@ -338,7 +343,7 @@
       else if (ruler) { r.none = 'Dòng đánh số cột'; r.bad = []; for (const k of moneyKeys) r[k] = null; }
       else if (!/\d/.test(r.no) && !r.bad.some((b) => b.startsWith('số hóa đơn'))) r.none = r.no ? 'Ô số hóa đơn không có chữ số: ' + r.no.slice(0, 40) : 'Ô số hóa đơn trống';
       else if (r.form === '6') r.skip = 'Phiếu xuất kho, không phải hóa đơn bán hàng';
-      else if (/bi thay the|da huy|bi huy|huy bo|xoa bo/.test(status)) r.skip = 'Trạng thái: ' + pick('status');
+      else if (/(?<!(khong|chua) )(bi thay the|da huy|bi huy|huy bo|xoa bo)/.test(status)) r.skip = 'Trạng thái: ' + pick('status');
       else if (foreign(currency)) r.skip = 'Ngoại tệ ' + currency;
       else if (at.currency != null && !currency) r.bad.push('ô tiền tệ trống');
       return r;
@@ -362,6 +367,7 @@
     const lines = (list) => list.map((r) => r.n ?? r.source).slice(0, 5).join(', ') + (list.length > 5 ? '…' : '');
     for (const r of [...L, ...R]) {
       r.kNo = number(r.no); r.kMst = taxKey(r.mst); r.kSer = serialKey(r.serial);
+      r.kForm = /^[1-9](?=[CK]\d{2}[A-Z])/.exec(series(r.serial))?.[0] || (/^[1-9]$/.test(clean(r.form)) ? clean(r.form) : '');
       if (!r.n && !r.no) r.none = 'File XML không ghi số hóa đơn';
       if (r.kMst !== taxId(r.mst)) r.fixed = true;
     }
@@ -403,6 +409,12 @@
         if (year) notes.push('Khác năm và không có ký hiệu để chắc là cùng một hóa đơn');
       }
       notes.push(...(inv.warn || []));
+      // Không đọc được ngày thì không loại trừ được hóa đơn cùng số của năm khác.
+      const odd = inv.rawDate && rows.some((r) => r.rawDate) ? [inv, ...rows].find((r) => r.rawDate && !r.date) : null;
+      if (odd) {
+        notes.push('Không đọc được ngày: ' + odd.rawDate.slice(0, 30));
+        if (!sameSerial) { year = true; notes.push('Không có ký hiệu để chắc là cùng một hóa đơn'); }
+      }
       if (bad.length) notes.push(...bad.slice(0, 4));
       if (!compared) notes.push('Không có cột tiền nào để so ở cả hai bên');
       const group = bad.length || year || !compared ? 'unsure' : differ ? 'diff' : gap ? 'unsure' : 'ok';
@@ -411,6 +423,9 @@
     const loneL = [], loneR = [];
     // Trong cùng số và MST, tách tiếp theo ký hiệu khi cả hai bên đều có.
     function settle(l, r) {
+      // 1C26TAA và 2C26TAA là hai dãy số khác nhau. Chỉ xét khi mọi bản ghi đều có chữ số mẫu.
+      const all = [...l, ...r];
+      if (all.every((x) => x.kSer && x.kForm) && new Set(all.map((x) => x.kForm)).size > 1) for (const x of all) { x.kSer = x.kForm + x.kSer; x.kForm = ''; }
       if (!r.length) {
         if (l.length > 1) for (const [, same] of index(l, (x) => x.kSer + '|' + x.form)) {
           if (same.length > 1) item('unsure', same, [], ['Bên hóa đơn có ' + same.length + ' bản ghi cùng số, MST và ký hiệu; không thấy trong sổ']);
@@ -508,6 +523,19 @@
         if (b) notes.push('Gần giống ' + where + lines(b.flat()) + ': cùng số, cùng tiền, khác MST');
       }
       item(twin ? 'unsure' : group, group === 'left' ? g : [], group === 'left' ? [] : g, notes);
+    }
+
+    // Sổ chỉ ghi số hóa đơn ở dòng đầu, các dòng thuế suất sau để trống: nêu ra, không tự ghép.
+    const spot = new Map(R.map((r, i) => [r, i]));
+    for (const it of items) {
+      if (it.group !== 'diff') continue;
+      const rows = [...it.R], from = spot.get(it.R[it.R.length - 1]);
+      for (let i = from + 1; i <= from + 10 && R[i]?.none === 'Ô số hóa đơn trống'; i++) {
+        rows.push(R[i]);
+        if (!fields.every((k) => (total(rows, k) || 0) === (it.amounts[k][0] || 0))) continue;
+        it.notes.push('Dòng sổ ' + R[from + 1].n + (i > from + 1 ? ' đến ' + R[i].n : '') + ' ngay bên dưới để trống số hóa đơn; cộng vào thì khớp. Nên điền số hóa đơn cho các dòng này rồi so lại');
+        break;
+      }
     }
 
     // Mỗi dòng của hai bên phải nằm đúng một nhóm.
