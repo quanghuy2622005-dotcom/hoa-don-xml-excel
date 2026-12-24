@@ -12,7 +12,7 @@ head = [c.value for c in ws[1]]
 rows = [dict(zip(head, [c.value for c in r])) for r in ws.iter_rows(min_row=2)]
 a, b, usd = rows[:3]
 assert a["Số HĐ"] == "00000012", a["Số HĐ"]            # giữ số 0 ở đầu
-assert a["MST người bán"] == "0100109106"
+assert a["MST người bán"] == "0199999991"
 assert a["Ngày lập"] == datetime.datetime(2026, 12, 1)
 assert (a["Tiền chưa thuế"], a["Tiền thuế"], a["Tổng thanh toán"]) == (1250000, 120000, 1370000)
 assert a["Người bán"] == '=HYPERLINK("http://x","bấm") & <b>'

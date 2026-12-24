@@ -22,7 +22,7 @@ NAMES = {"ok": "Khớp", "diff": "Lệch tiền", "left": "Chỉ có ở hóa đ
 def xml(i):
     return (f'<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHMSHDon>{i["form"]}</KHMSHDon><KHHDon>{i["serial"]}</KHHDon>'
             f'<SHDon>{i["no"]}</SHDon><NLap>{i["date"]}</NLap><DVTTe>{i["cur"]}</DVTTe></TTChung><NDHDon><NBan><Ten>Người bán giả</Ten>'
-            f'<MST>{i["mst"]}</MST></NBan><NMua><Ten>Bên mua giả</Ten><MST>0301234560</MST></NMua><DSHHDVu><HHDVu><TChat>1</TChat>'
+            f'<MST>{i["mst"]}</MST></NBan><NMua><Ten>Bên mua giả</Ten><MST>0399999999</MST></NMua><DSHHDVu><HHDVu><TChat>1</TChat>'
             f'<THHDVu>Hàng</THHDVu><ThTien>{i["net"]}</ThTien></HHDVu></DSHHDVu><TToan><TgTCThue>{i["net"]}</TgTCThue><TgTThue>{i["tax"]}</TgTThue>'
             f'<TgTTTBSo>{i["total"]}</TgTTTBSo></TToan></NDHDon></DLHDon></HDon>')
 
@@ -138,15 +138,15 @@ def hard():
     ws = wb.active
     ws.append(["Số hóa đơn", "MST", "Ngày hóa đơn", "Tiền chưa thuế", "Tổng tiền"])
     d = dt.date(2026, 12, 1)
-    ws.append([CellRichText("000", TextBlock(InlineFont(b=True), "1")), "0100109106", d, 1000000, 1100000])
-    ws.append([2, "0100109106", d, 600000, 660000])
+    ws.append([CellRichText("000", TextBlock(InlineFont(b=True), "1")), "0199999991", d, 1000000, 1100000])
+    ws.append([2, "0199999991", d, 600000, 660000])
     ws.append([None, None, None, 400000, 440000])
     for c in "ABC":
         ws.merge_cells(f"{c}3:{c}4")
-    ws.append([3, "0100109106", d, 1000000, "=D5*1.1"])
-    ws.append([4, "0100109106", d, 1000000, "#N/A"])
+    ws.append([3, "0199999991", d, 1000000, "=D5*1.1"])
+    ws.append([4, "0199999991", d, 1000000, "#N/A"])
     ws["E6"].data_type = "e"
-    ws.append([5, 100109106, d, 1000000, 1100000])
+    ws.append([5, 199999991, d, 1000000, 1100000])
     ws["B7"].number_format = "0000000000"
     ws.append(["Cộng tháng 12", None, None, 5000000, 5500000])
     ws.merge_cells("A8:C8")
@@ -161,7 +161,7 @@ def hard():
     ws.append(["BẢNG KÊ MUA VÀO (DỮ LIỆU GIẢ)"])
     ws.append(["STT", "Chứng từ", None, "Hóa đơn", None, None, "Người bán", None, "Giá trị HHDV mua vào chưa có thuế", "Thuế suất", "Tiền thuế GTGT", "Đã thanh toán"])
     ws.append([None, "Số", "Ngày", "Ký hiệu", "Số", "Ngày", "Tên", "Mã số thuế"])
-    ws.append([1, "PK9", dt.date(2026, 12, 20), "1C26TAA", "00000001", d, "Công ty Giả", "0100109106", 1000000, "10%", 100000, 0])
+    ws.append([1, "PK9", dt.date(2026, 12, 20), "1C26TAA", "00000001", d, "Công ty Giả", "0199999991", 1000000, "10%", 100000, 0])
     for m in ("A2:A3", "B2:C2", "D2:F2", "G2:H2", "I2:I3", "J2:J3", "K2:K3", "L2:L3"):
         ws.merge_cells(m)
     wb.save(out / "hai-tang.xlsx")

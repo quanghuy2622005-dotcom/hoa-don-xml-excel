@@ -10,7 +10,7 @@ import { crc32 } from 'node:zlib';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const big = process.argv[2] && resolve(process.argv[2]);
 const { chromium } = createRequire(join(resolve(process.env.PLAYWRIGHT || root), 'x.js'))('playwright-core');
-const A = '0100109106', B = '0301234560', C = '0109999991';
+const A = '0199999991', B = '0399999999', C = '0198888872';
 const xml = (o = {}) => {
   const c = { no: 1, sell: A, buy: B, serial: 'C26TAA', form: '1', cur: 'VND', date: '2026-12-01', net: 1000000, tax: 100000, total: 1100000, rel: '', extra: '', ...o };
   const tag = (n, v) => (v === null ? '' : `<${n}>${v}</${n}>`);
@@ -71,7 +71,7 @@ await test('DC01 khớp, lệch, thiếu mỗi bên, dòng tổng', async () => 
 });
 await test('DC02 bỏ số 0 đầu, dấu gạch, khoảng trắng, MST mất số 0', async () => {
   const g = await run(X({ no: '00000012' }, { no: 13, sell: A + '-001' }, { no: '0014' }), so([
-    `12;0100 109 106;1C26TAA;01/12/2026;1000000;100000;1100000`, `0013;${A}001;c26taa;2026-12-01;1 000 000;100.000 đ;1.100.000 VNĐ`, `14;100109106;C26TAA;1/12/2026;1000000;100000;1100000`]));
+    `12;0199 999 991;1C26TAA;01/12/2026;1000000;100000;1100000`, `0013;${A}001;c26taa;2026-12-01;1 000 000;100.000 đ;1.100.000 VNĐ`, `14;199999991;C26TAA;1/12/2026;1000000;100000;1100000`]));
   assert.deepEqual(g, { ok: 3 });
   assert.match((await rows('ok'))[2]['Ghi chú'], /MST thiếu số 0 đầu/);
 });
@@ -345,7 +345,7 @@ await test('CL08 CSV chấm phẩy có tiền kiểu 1,000,000 vẫn tách đún
 });
 await test('CL09 MST chi nhánh mất số 0, tên đồng tiền, trạng thái phủ định', async () => {
   const head = HEAD + ';Tiền tệ;Trạng thái';
-  const g = await run(X({ sell: A + '-001' }), so([good.replace(A, '100109106001') + ';Đồng Việt Nam;Không bị hủy'], head));
+  const g = await run(X({ sell: A + '-001' }), so([good.replace(A, '199999991001') + ';Đồng Việt Nam;Không bị hủy'], head));
   assert.deepEqual(g, { ok: 1 });
 });
 if (big && existsSync(join(big, 'mong-doi.json'))) {

@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<HDon><DLHDon Id="data"><TTChung><PBan>2.1.0</PBan><THDon>Hóa đơn giá trị gia tăng</THDon><KHMSHDon>1</KHMSHDon><KHHDon>C26TAA</KHHDon><SHDon>1</SHDon><NLap>2026-12-01</NLap><DVTTe>VND</DVTTe><TGia>1</TGia><HTTToan>TM/CK</HTTToan></TTChung><NDHDon><NBan><Ten>Công ty Mẫu A</Ten><MST>9900000016</MST><DChi>Hà Nội</DChi></NBan><NMua><Ten>Công ty Mẫu B</Ten><MST>9900000030</MST><DChi/></NMua><DSHHDVu><HHDVu><TChat>1</TChat><STT>1</STT><THHDVu>Bút bi xanh &amp; "vở" ô ly – ạ ế ữ 𝔘 &lt;b&gt;</THHDVu><SLuong>2</SLuong><DGia>500000</DGia><ThTien>1000000</ThTien><TSuat>10%</TSuat></HHDVu></DSHHDVu><TToan><THTTLTSuat><LTSuat><TSuat>10%</TSuat><ThTien>1000000</ThTien><TThue>100000</TThue></LTSuat></THTTLTSuat><TgTCThue>1000000</TgTCThue><TgTThue>100000</TgTThue><TgTTTBSo>1100000</TgTTTBSo></TToan></NDHDon></DLHDon><MCCQT Id="ma">00A1B2C3D4E5F60718293A4B5C6D7E8F90</MCCQT><DSCKS><NBan><ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#" Id="sigNBan"><ds:SignedInfo><ds:CanonicalizationMethod Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315"/><ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/><ds:Reference URI="#data"><ds:Transforms><ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/></ds:Transforms><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><ds:DigestValue>iSzdKLi0KW7e4taBQ8BSfO+WLJ4yp9DxVBeekFhd8Ac=</ds:DigestValue></ds:Reference><ds:Reference Type="http://uri.etsi.org/01903#SignedProperties" URI="#sigNBan-SP"><ds:Transforms><ds:Transform Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315"/></ds:Transforms><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><ds:DigestValue>U60dAq5LmWdGQnT69WoujTlKDKy1Ttk5mIWChPk0tKs=</ds:DigestValue></ds:Reference></ds:SignedInfo><ds:SignatureValue>eg4O/vXcPXjyNp4kCxtsUChw0BT3KPmoIsvUs7sZspeQtYvFSu97Aq6VdYD9hsRb
+/G7NjLlzWwEiI0ib10U+yHp07nJiu3GbuPbAyK4ICB8yWzugpPHjF7DiHmCVQl00
+uDStySvJJLC1HLfQ4YUgAPB3ROoMh77Fbq++DKPXHe1wVFSKXXTGx0JM594SN6jF
++bYnNNSGokYBLBzQd/0sEHqOCrX0hek9gS9sioQwFou1m+VTrigDiUe5i7g+4cay
+l+ZU1NF5sfbHVY9Ig7bFUWAPsSqVyFh9LbRzxtKNMQJVfkIi8tl3x7yDzYbwnQf0
+Kzw+95w07CoLDbseIA9EmQ==</ds:SignatureValue><ds:KeyInfo><ds:X509Data><ds:X509Certificate>MIIC5zCCAc+gAwIBAgIUVh095cGyVo004JlTHNopZ8Hqb70wDQYJKoZIhvcNAQELBQAwEzERMA8G
+A1UEAwwIQ0EgTeG6q3UwHhcNMjUwMTAxMDAwMDAwWhcNMjgwMTAxMDAwMDAwWjBIMQswCQYDVQQG
+EwJWTjEZMBcGA1UEAwwQQ8O0bmcgdHkgTeG6q3UgQTEeMBwGCgmSJomT8ixkAQEMDk1TVDo5OTAw
+MDAwMDE2MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnXVmMtpHpJSl5HteBw2985LU
+u4klmzL9H6BXRFxQ4tkZdV0Z93AFUSwE4Ss11iWyHnViE1MTLT1OUr1zE9Xwhss5RP+bMysJ97Hb
+1wGFKMiOf/awv6gxvNbXlUcDQBDH5NgtxFFIiNQX2nhmsCoG7dSNjB5z657AEiYOAvAFdtSfdvb4
+OB8d8IOeh9dvQhrFtSkrmwpwOlKFI4GRF9tRdDmd6K7N0swzJWYi39AFjzXJwby6i6rmsqxMoWPT
+1D2uXL5VLA/3YOElsH18UxECCJ3uw1wHzH5iNEGMe9HUP5ISpquq4VrOTOjakjj70lU6bYVOsjgZ
+dKDqKHjMIzXP5QIDAQABMA0GCSqGSIb3DQEBCwUAA4IBAQCSgalp7M0UsBHJSR4oKp6qc0pW8Mb2
+j23JdgnRMPCfsURGpShxq9skGF+4aQ8NkBOG0prlJmej6IAqSDC3Eilr0ogUsxRdemTsheIs0V7L
+drt53RwjFeRJbvNC4RczbRp+BIOWMoh7pbXlSc1ehlbOuJ8Ohmz386yUgp3zA8jIMYIb0DXGgTUg
+6WKWeQlCqllzC1xU8hLuZEKL0VqZTWlFP+Wr5IFcfBX980kBK8BvozEFb0OKmBSRZYPfG6ZiJao9
+C9IOwJNg59vKXQa3iTVlxnFi0qBMgJdZH+Nw8cjaqfFHWenSllpwy1s9pzDYFD3aUyWz+o+TMhqo
+E0oXvTUQ
+</ds:X509Certificate></ds:X509Data></ds:KeyInfo><ds:Object><xades:QualifyingProperties xmlns:xades="http://uri.etsi.org/01903/v1.3.2#" Target="#sigNBan"><xades:SignedProperties Id="sigNBan-SP"><xades:SignedSignatureProperties><xades:SigningTime>2026-12-01T09:00:00</xades:SigningTime><xades:SigningCertificate><xades:Cert><xades:CertDigest><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><ds:DigestValue>mAUXwEWv6bbIsaHNM5AGCeVBnKWGWFldrSnsjAyq0yE=</ds:DigestValue></xades:CertDigest><xades:IssuerSerial><ds:X509IssuerName>CN=CA Mẫu</ds:X509IssuerName><ds:X509SerialNumber>491625319933178436927178021783963414286693986237</ds:X509SerialNumber></xades:IssuerSerial></xades:Cert></xades:SigningCertificate></xades:SignedSignatureProperties></xades:SignedProperties></xades:QualifyingProperties></ds:Object></ds:Signature></NBan><NMua/><CQT/></DSCKS></HDon>

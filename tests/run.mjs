@@ -14,8 +14,8 @@ const { chromium } = createRequire(join(resolve(process.env.PLAYWRIGHT || root),
 
 // ---- Dữ liệu giả ----
 const MST = (nine) => { const s = [31, 29, 23, 19, 17, 13, 7, 5, 3].reduce((a, k, i) => a + k * +nine[i], 0), c = 10 - (s % 11); return c === 10 ? null : nine + c; };
-const SELL = MST('010010910'), BUY = MST('030123456') || MST('030123457');
-assert.equal(SELL, '0100109106'); // đối chiếu với một MST công khai có thật
+const SELL = MST('019999999'), BUY = MST('039999999') || MST('030123457');
+assert.equal(MST('010010910'), '0100109106'); // đối chiếu cách tính số kiểm tra với một MST công khai; hóa đơn thử chỉ dùng số giả SELL, BUY
 const x = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function invoice(o = {}) {
   const c = { no: 1, date: '2026-12-01', serial: 'C26TAA', form: '1', cur: 'VND', sell: SELL, buy: BUY, name: 'Công ty Giả Định A', code: '00A1B2C3D4E5F60718293A4B5C6D7E8F90', sig: true, rel: '', extraT: '', wrap: (s) => s, ns: '', ...o };
@@ -129,7 +129,7 @@ await test('CL4 07 mẫu cũ và nội dung mã hóa: nói đúng lý do', async
   assert.deepEqual(r.errors.map((e) => e.message.slice(0, 16)), ['Hóa đơn điện tử ', 'Hóa đơn điện tử ', 'Nội dung bị mã h', 'Không thấy dữ li']);
 });
 await test('mã số thuế', async () => {
-  const got = await page.evaluate((s) => [s, s + '-001', '012345678901', '0100109107', '12345', ''].map(HoaDon.taxCodeState), SELL);
+  const got = await page.evaluate((s) => [s, s + '-001', '012345678901', '0199999997', '12345', ''].map(HoaDon.taxCodeState), SELL);
   assert.deepEqual(got, ['ok', 'ok', 'ok', 'checksum', 'format', 'format']);
 });
 await test('số mơ hồ không bị đoán', async () => {
@@ -179,7 +179,7 @@ await test('RS1b bản thiếu chữ ký: giữ bản đầy đủ, không cộn
     assert.deepEqual([r.invoices.length, r.invoices[0].source, r.duplicates[0].partial], [1, 'a.xml', true]); }
 });
 await test('RS2 MST khác dấu gạch, khoảng trắng vẫn là một', async () => {
-  const r = await read([SELL + '-001', SELL + '001', '010 010 9106-001'].map((sell, i) => F(i + '.xml', invoice({ sell })))); assert.deepEqual([r.invoices.length, r.duplicates.length], [1, 2]);
+  const r = await read([SELL + '-001', SELL + '001', '019 999 9991-001'].map((sell, i) => F(i + '.xml', invoice({ sell })))); assert.deepEqual([r.invoices.length, r.duplicates.length], [1, 2]);
 });
 await test('RS3 thiếu loại tiền không tự thành VND', async () => {
   const i = await one(invoice().replace('<DVTTe>VND</DVTTe>', '')); assert.equal(i.currency, ''); assert.match(msgs(i), /loại tiền/);
@@ -400,7 +400,7 @@ await test('C2.01 ngăn cách dữ liệu với tổng, không thừa dòng khi 
 await test('C2.02 cùng MST khác cách ghi, nhiều tiền tệ, phiếu kho và bản trùng', async () => {
   const a = invoice({ no: 1 });
   const rows = await summary(await read([F('a.xml', a), F('b.xml', a),
-    F('c.xml', invoice({ no: 2, sell: '010 010 9106', total: 999, code: '' })),
+    F('c.xml', invoice({ no: 2, sell: '019 999 9991', total: 999, code: '' })),
     F('usd.xml', invoice({ no: 3, cur: 'USD' })), F('kho.xml', invoice({ no: 4, form: '6' })),
     F('khac.xml', invoice({ no: 5, sell: BUY }))]));
   assert.equal(rows.length, 3);
@@ -500,7 +500,7 @@ await test('Xem 01 liên kết, mô tả, cảnh báo và CSP độc lập', asy
   assert.deepEqual(await view('nav a').evaluateAll((links) => links.map((a) => a.href)), [site, site + 'huong-dan.html', site + 'doi-chieu-so.html']);
   assert.equal(await view('meta[http-equiv]').getAttribute('content'), await page.locator('meta[http-equiv]').getAttribute('content'));
   assert.equal(await view('script[src],link[rel=stylesheet]').count(), 0);
-  assert.match(await view('#notice').innerText(), /bản xem lại từ dữ liệu XML.*không phải bản thể hiện chính thức.*không xác thực chữ ký số hay trạng thái hóa đơn/);
+  assert.match(await view('#notice').innerText(), /bản xem lại từ dữ liệu XML.*không phải bản thể hiện chính thức.*chỉ đối chiếu nội dung với chữ ký số.*không xác nhận hóa đơn hợp lệ/);
   await viewer.screenshot({ path: join(out, 'xem-mo.png'), fullPage: true });
 });
 await test('Xem 02 XML và ZIP lồng, đổi hóa đơn, báo trùng và báo lỗi', async () => {

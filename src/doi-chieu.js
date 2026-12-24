@@ -693,13 +693,13 @@
   }
   // ---------- Dữ liệu giả để thử ----------
   $('demo').onclick = async () => {
-    const list = [[101, '0100109106', 1000000, 100000], [102, '0100109106', 2500000, 250000], [55, '0109999991', 480000, 38400], [77, '0109999991', 900000, 72000], [8, '0301234560', 3000000, 300000]];
+    const list = [[101, '0199999991', 1000000, 100000], [102, '0199999991', 2500000, 250000], [55, '0198888872', 480000, 38400], [77, '0198888872', 900000, 72000], [8, '0399999999', 3000000, 300000]];
     const xml = list.map(([no, mst, net, tax]) => new File(['<HDon><DLHDon><TTChung><KHMSHDon>1</KHMSHDon><KHHDon>C26TAA</KHHDon><SHDon>' + no + '</SHDon><NLap>2026-12-01</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>Người bán giả</Ten><MST>' + mst
-      + '</MST></NBan><NMua><MST>0301234560</MST></NMua><TToan><TgTCThue>' + net + '</TgTCThue><TgTThue>' + tax + '</TgTThue><TgTTTBSo>' + (net + tax) + '</TgTTTBSo></TToan></NDHDon></DLHDon></HDon>'], 'giả-' + no + '.xml'));
+      + '</MST></NBan><NMua><MST>0399999999</MST></NMua><TToan><TgTCThue>' + net + '</TgTCThue><TgTThue>' + tax + '</TgTThue><TgTTTBSo>' + (net + tax) + '</TgTTTBSo></TToan></NDHDon></DLHDon></HDon>'], 'giả-' + no + '.xml'));
     const csv = ['Số hóa đơn;MST người bán;Ký hiệu;Ngày hóa đơn;Tiền chưa thuế;Tiền thuế;Tổng tiền',
-      '00000101;0100109106;C26TAA;01/12/2026;600.000;60.000;660.000', '00000101;0100109106;C26TAA;01/12/2026;400.000;40.000;440.000',
-      '102;0100109106;C26TAA;01/12/2026;2.500.000;200.000;2.700.000', '55;;C26TAA;01/12/2026;480.000;38.400;518.400',
-      '80;0301234560;C26TAA;01/12/2026;3.000.000;300.000;3.300.000', ';;;Cộng;6.980.000;638.400;7.618.400'].join('\n');
+      '00000101;0199999991;C26TAA;01/12/2026;600.000;60.000;660.000', '00000101;0199999991;C26TAA;01/12/2026;400.000;40.000;440.000',
+      '102;0199999991;C26TAA;01/12/2026;2.500.000;200.000;2.700.000', '55;;C26TAA;01/12/2026;480.000;38.400;518.400',
+      '80;0399999999;C26TAA;01/12/2026;3.000.000;300.000;3.300.000', ';;;Cộng;6.980.000;638.400;7.618.400'].join('\n');
     $('mode').value = 'seller'; left.input.value = right.input.value = '';
     $('demo').disabled = true;
     try {

@@ -16,6 +16,12 @@ function compareCore() {
   }
   return code;
 }
+// Trang xem cần giữ thẻ DLHDon gốc để kiểm chữ ký số. Các trang khác không cần nên không giữ.
+function viewCore() {
+  const before = 'invoices.push(readInvoice(n, source))';
+  if (core.split(before).length !== 2) throw new Error('Kiểm tra lại điểm nối chữ ký: ' + before);
+  return core.replace(before, () => 'invoices.push(Object.assign(readInvoice(n, source), { dl: n }))');
+}
 function build(page, style, app, output) {
   let html = src(page);
   const compare = page === 'doi-chieu.html';
@@ -24,8 +30,8 @@ function build(page, style, app, output) {
     if (page === 'xem.html') html = html.replace('</nav>', link + '</nav>');
     if (page === 'index.html') html = html.replace('</main>', '  <p>' + link + '</p>\n</main>');
   }
-  const script = (compare ? js('doc-xlsx.js') + '\n' : '') + js(app);
-  for (const [mark, text] of [['/*STYLE*/', src(style)], ['/*CORE*/', compare ? compareCore() : core], ['/*APP*/', script]]) {
+  const script = (compare ? js('doc-xlsx.js') + '\n' : page === 'xem.html' ? js('ky.js') + '\n' : '') + js(app);
+  for (const [mark, text] of [['/*STYLE*/', src(style)], ['/*CORE*/', compare ? compareCore() : page === 'xem.html' ? viewCore() : core], ['/*APP*/', script]]) {
     if (!html.includes(mark)) throw new Error('Thiếu dấu ' + mark);
     html = html.replace(mark, () => text);
   }

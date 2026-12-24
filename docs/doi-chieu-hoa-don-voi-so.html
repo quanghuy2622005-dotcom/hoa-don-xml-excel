@@ -53,7 +53,7 @@ td:first-child,td:nth-child(2){white-space:nowrap}
 <h2>Những chỗ dễ ra kết quả sai</h2>
 <ul>
 <li><strong>Số 0 ở đầu.</strong> Hai hàm trên coi <code>00000101</code> và <code>101</code> là một, nên không cần sửa. VLOOKUP và XLOOKUP thì phân biệt chữ với số và sẽ báo không tìm thấy.</li>
-<li><strong>Dấu gạch và dấu cách trong MST.</strong> <code>0100109106-001</code> khác <code>0100109106001</code>. Làm sạch trước ở một cột phụ, ví dụ <code>=SUBSTITUTE(SUBSTITUTE(B2,"-","")," ","")</code>.</li>
+<li><strong>Dấu gạch và dấu cách trong MST.</strong> <code>0199999991-001</code> khác <code>0199999991001</code>. Làm sạch trước ở một cột phụ, ví dụ <code>=SUBSTITUTE(SUBSTITUTE(B2,"-","")," ","")</code>.</li>
 <li><strong>Dòng sổ để trống MST.</strong> Công thức báo “Chỉ có trong sổ” dù số hóa đơn có thật, và báo hóa đơn đó “Chỉ có ở hóa đơn”. Điền MST trước khi kết luận.</li>
 <li><strong>Dòng tổng trong sổ.</strong> Bỏ các dòng cộng trang, cộng phát sinh khỏi vùng dữ liệu trước khi cộng để kiểm tra.</li>
 <li><strong>Cùng số, cùng người bán nhưng khác ký hiệu.</strong> Đây là hai hóa đơn khác nhau. Khi có cả hai, thêm cột ký hiệu vào điều kiện.</li>
@@ -64,7 +64,7 @@ td:first-child,td:nth-child(2){white-space:nowrap}
 <h2>Cách 2: để công cụ ghép và chia nhóm</h2>
 <p>Trang <a href="doi-chieu-so.html">Đối chiếu hóa đơn với sổ kế toán</a> nhận thẳng file XML, ZIP hoặc bảng Excel ở một bên và sổ <code>.xlsx</code>, <code>.csv</code> ở bên kia. Bạn chọn trang tính, dòng tiêu đề và cột. File không rời khỏi máy.</p>
 <p><a class="go" href="doi-chieu-so.html">Mở trang đối chiếu</a></p>
-<p><img src="doi-chieu.png" alt="Kết quả đối chiếu với dữ liệu giả, có nhóm lệch tiền, chỉ có một bên và không chắc" width="1144" height="388"></p>
+<p><img src="doi-chieu.png" alt="Kết quả đối chiếu với dữ liệu giả, có nhóm lệch tiền, chỉ có một bên và không chắc" width="1144" height="389"></p>
 <ul>
 <li><strong>Lệch tiền</strong>: hiện hai số cạnh nhau và phần chênh.</li>
 <li><strong>Chỉ có một bên</strong>: gợi ý dòng gần giống, chẳng hạn cùng tiền, cùng MST nhưng số hóa đơn bị gõ đảo.</li>

@@ -1,0 +1,65 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<HDon xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <DLHDon Id="data">
+    <TTChung>
+      <PBan>2.1.0</PBan>
+      <THDon>Hóa đơn</THDon>
+      <KHMSHDon>1</KHMSHDon>
+      <KHHDon>C26TAA</KHHDon>
+      <SHDon>5</SHDon>
+      <NLap>2026-12-01</NLap>
+      <DVTTe>VND</DVTTe>
+    </TTChung>
+    <NDHDon>
+      <NBan>
+        <Ten>Công ty Mẫu A</Ten>
+        <MST>9900000016</MST>
+        <DChi>Dòng 1
+Dòng 2</DChi>
+      </NBan>
+      <NMua>
+        <Ten>
+        </Ten>
+        <MST>
+        </MST>
+      </NMua>
+      <TToan>
+        <TgTTTBSo>1100000</TgTTTBSo>
+      </TToan>
+    </NDHDon>
+  </DLHDon>
+  <DSCKS>
+    <NBan>
+      <Signature xmlns="http://www.w3.org/2000/09/xmldsig#">
+        <SignedInfo>
+          <CanonicalizationMethod Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315" />
+          <SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256" />
+          <Reference URI="#data">
+            <Transforms>
+              <Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature" />
+            </Transforms>
+            <DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256" />
+            <DigestValue>BqzD/FrkIAn21j8dcTLavMp7ORJ8dT8as4pb+2PfWO0=</DigestValue>
+          </Reference>
+          <Reference URI="#tg">
+            <DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256" />
+            <DigestValue>wGq1UD1S8WBv1gxIUHWFgcGSHO/Y1WKP8Zc0r/L7KHw=</DigestValue>
+          </Reference>
+        </SignedInfo>
+        <SignatureValue>iDwYS8V2NYbX5yttH/hjJNjv0ofVEs44vOXtv3BplK4XZ1CBsyVR6175IawHPsRt/75CmOtHSa7HMDjjjIdB0KNkQy6i0IcOyA0fBdiiGfQWGETX2zHsHcz0s7m+qEcQN7iZKxTuUTZI6wfGvIvX76lOKJB7Eej5HvdWG8NL2+ryjExn+rZFuY7Va8uIVAtvDqZw7WNBpEvwYMoSVBM0tEw4phoBY9Z0capABdbS6iHhaCyTteevZv0ScxkLlbmGslovoL7NQGIOhe94nwts+4cClCU9g2LNLyc0CGMP4X/MOTyorffOv3glodnlePDEUcWc0vrDQQyLUDxGayXJfg==</SignatureValue>
+        <KeyInfo>
+          <X509Data>
+            <X509Certificate>MIIC5zCCAc+gAwIBAgIUVh095cGyVo004JlTHNopZ8Hqb70wDQYJKoZIhvcNAQELBQAwEzERMA8GA1UEAwwIQ0EgTeG6q3UwHhcNMjUwMTAxMDAwMDAwWhcNMjgwMTAxMDAwMDAwWjBIMQswCQYDVQQGEwJWTjEZMBcGA1UEAwwQQ8O0bmcgdHkgTeG6q3UgQTEeMBwGCgmSJomT8ixkAQEMDk1TVDo5OTAwMDAwMDE2MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnXVmMtpHpJSl5HteBw2985LUu4klmzL9H6BXRFxQ4tkZdV0Z93AFUSwE4Ss11iWyHnViE1MTLT1OUr1zE9Xwhss5RP+bMysJ97Hb1wGFKMiOf/awv6gxvNbXlUcDQBDH5NgtxFFIiNQX2nhmsCoG7dSNjB5z657AEiYOAvAFdtSfdvb4OB8d8IOeh9dvQhrFtSkrmwpwOlKFI4GRF9tRdDmd6K7N0swzJWYi39AFjzXJwby6i6rmsqxMoWPT1D2uXL5VLA/3YOElsH18UxECCJ3uw1wHzH5iNEGMe9HUP5ISpquq4VrOTOjakjj70lU6bYVOsjgZdKDqKHjMIzXP5QIDAQABMA0GCSqGSIb3DQEBCwUAA4IBAQCSgalp7M0UsBHJSR4oKp6qc0pW8Mb2j23JdgnRMPCfsURGpShxq9skGF+4aQ8NkBOG0prlJmej6IAqSDC3Eilr0ogUsxRdemTsheIs0V7Ldrt53RwjFeRJbvNC4RczbRp+BIOWMoh7pbXlSc1ehlbOuJ8Ohmz386yUgp3zA8jIMYIb0DXGgTUg6WKWeQlCqllzC1xU8hLuZEKL0VqZTWlFP+Wr5IFcfBX980kBK8BvozEFb0OKmBSRZYPfG6ZiJao9C9IOwJNg59vKXQa3iTVlxnFi0qBMgJdZH+Nw8cjaqfFHWenSllpwy1s9pzDYFD3aUyWz+o+TMhqoE0oXvTUQ</X509Certificate>
+          </X509Data>
+        </KeyInfo>
+        <Object Id="tg">
+          <SignatureProperties xmlns="http://www.w3.org/2000/09/xmldsig#">
+            <SignatureProperty Target="#x">
+              <SigningTime>2026-12-01T09:00:00</SigningTime>
+            </SignatureProperty>
+          </SignatureProperties>
+        </Object>
+      </Signature>
+    </NBan>
+  </DSCKS>
+</HDon>

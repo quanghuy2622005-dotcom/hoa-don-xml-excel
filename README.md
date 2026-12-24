@@ -6,7 +6,7 @@
 
 **[Dùng ngay trên web](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/)** hoặc **[tải bản mới nhất](https://github.com/quanghuy2622005-dotcom/hoa-don-xml-excel/releases/latest/download/gop-hoa-don-xml.html)** (một file HTML) rồi mở bằng Chrome hoặc Edge, chọn các file XML, ZIP hoặc cả thư mục, rồi bấm **Tải file Excel**. Không cần cài đặt, dùng được khi ngắt mạng. Thư mục `mau-thu/` có bốn hóa đơn giả để thử.
 
-Chỉ cần đọc hoặc in vài hóa đơn? Dùng trang **[Xem và in hóa đơn XML](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/xem-hoa-don.html)**: mở XML hoặc ZIP, xem dạng dễ đọc, in A4 hoặc lưu PDF.
+Chỉ cần đọc hoặc in vài hóa đơn? Dùng trang **[Xem và in hóa đơn XML](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/xem-hoa-don.html)**: mở XML hoặc ZIP, xem dạng dễ đọc, in A4 hoặc lưu PDF. Trang này còn thử nghiệm đối chiếu nội dung với chữ ký số có trong file, giúp phát hiện file bị sửa sau khi ký. Phần đối chiếu chữ ký chưa được thử với hóa đơn thật.
 
 Cần biết sổ kế toán thiếu hay lệch hóa đơn nào? Dùng trang **[Đối chiếu hóa đơn với sổ kế toán](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/doi-chieu-so.html)**: chọn XML, ZIP hoặc bảng Excel ở một bên, sổ `.xlsx` hoặc `.csv` ở bên kia. Trang chia kết quả thành khớp, lệch tiền, chỉ có một bên và không chắc, kèm số dòng trong sổ. Có nút thử với dữ liệu giả.
 
@@ -38,7 +38,8 @@ Mỗi trang kèm cách làm không cần công cụ này, phần lớn có video
 ## Giới hạn
 - Dòng tổng cộng **mọi hóa đơn đã nhập**, kể cả bản bị cảnh báo. Đây không phải số liệu để kê khai ngay.
 - Đã đối chiếu quy tắc với Quyết định 1233/QĐ-CT (phiên bản 2.1.1) và thử 48 kiểu hóa đơn giả dựng theo văn bản này; chưa có lược đồ XSD chính thức để chạy. Biên lai trong hóa đơn mẫu 8, 9 và hóa đơn nhiều tỷ giá chỉ được cảnh báo, chưa tính vào bảng.
-- Không xác thực chữ ký số và không tra trạng thái hóa đơn trên hệ thống của cơ quan thuế. Hãy tra cứu tại hoadondientu.gdt.gov.vn trước khi kê khai.
+- Không xác nhận hóa đơn hợp lệ và không tra trạng thái hóa đơn trên hệ thống của cơ quan thuế. Hãy tra cứu tại hoadondientu.gdt.gov.vn trước khi kê khai.
+- Phần đối chiếu chữ ký ở trang xem chỉ cho biết nội dung có khớp chữ ký kèm theo hay không. Nó không kiểm chứng thư do ai cấp, có bị thu hồi hay chưa. Người làm giả vẫn có thể tự tạo chứng thư mang tên người khác.
 - Chỉ đọc hóa đơn có thẻ `DLHDon`. Chưa đọc hóa đơn mẫu cũ, PDF hay ảnh.
 - Chưa hỗ trợ ZIP có mật khẩu và ZIP64. Tối đa 1 GB dữ liệu mỗi lần.
 - Mới kiểm thử bằng dữ liệu giả và 14 file mẫu công khai của hai dự án khác. Chưa thử với hóa đơn thật do các nhà cung cấp phát hành.
@@ -59,6 +60,7 @@ Mở Issue và mô tả lỗi. **Đừng đính kèm hóa đơn thật**, hãy t
 node build.mjs
 PLAYWRIGHT=<thư mục có node_modules/playwright-core> node tests/run.mjs
 PLAYWRIGHT=<thư mục có node_modules/playwright-core> node tests/doi-chieu.mjs
+PLAYWRIGHT=<thư mục có node_modules/playwright-core> node tests/chu-ky.mjs
 python tests/check_xlsx.py tests/out/ket-qua.xlsx
 ```
 Kiểm thử cần Microsoft Edge, `playwright-core` và `openpyxl`. Sản phẩm không dùng thư viện ngoài.

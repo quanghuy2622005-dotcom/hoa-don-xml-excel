@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<HDon><DLHDon Id="data"><TTChung><PBan>2.1.0</PBan><THDon>Hóa đơn giá trị gia tăng</THDon><KHMSHDon>1</KHMSHDon><KHHDon>C26TAA</KHHDon><SHDon>1</SHDon><NLap>2026-12-01</NLap><DVTTe>VND</DVTTe><TGia>1</TGia><HTTToan>TM/CK</HTTToan></TTChung><NDHDon><NBan><Ten>Công ty Mẫu A</Ten><MST>9900000016</MST><DChi>Hà Nội</DChi></NBan><NMua><Ten>Công ty Mẫu B</Ten><MST>9900000030</MST><DChi/></NMua><DSHHDVu><HHDVu><TChat>1</TChat><STT>1</STT><THHDVu>Bút bi xanh &amp; "vở" ô ly – ạ ế ữ 𝔘 &lt;b&gt;</THHDVu><SLuong>2</SLuong><DGia>500000</DGia><ThTien>1000000</ThTien><TSuat>10%</TSuat></HHDVu></DSHHDVu><TToan><THTTLTSuat><LTSuat><TSuat>10%</TSuat><ThTien>1000000</ThTien><TThue>100000</TThue></LTSuat></THTTLTSuat><TgTCThue>1000000</TgTCThue><TgTThue>100000</TgTThue><TgTTTBSo>1100000</TgTTTBSo></TToan></NDHDon></DLHDon><MCCQT Id="ma">00A1B2C3D4E5F60718293A4B5C6D7E8F90</MCCQT><DSCKS><NBan><ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#" Id="sigNBan"><ds:SignedInfo><ds:CanonicalizationMethod Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315"/><ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/><ds:Reference URI="#data"><ds:Transforms><ds:Transform Algorithm="http://www.w3.org/TR/1999/REC-xpath-19991116"><ds:XPath>not(ancestor-or-self::ds:Signature)</ds:XPath></ds:Transform></ds:Transforms><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><ds:DigestValue>iSzdKLi0KW7e4taBQ8BSfO+WLJ4yp9DxVBeekFhd8Ac=</ds:DigestValue></ds:Reference><ds:Reference URI="#sigNBan-T"><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><ds:DigestValue>bpf3LykQR9dNudSDTiL0kSL/ygSjYP8Eps+lXjiN6Uc=</ds:DigestValue></ds:Reference></ds:SignedInfo><ds:SignatureValue>fzOZUOie5TOF7qTxUKQeeXhNUFM7mj/jYzRIyZOtKBIfFpXVjG+4hvjokt3bL1XB
+5n8QDDpTcr3vBlbNx0kJ8e5DTT+IxFUpmDjDqbL/0K61UzxIwA/GK4cjGKg41Kwm
+fJtctidkcpmGV2BsD0pcDqJGHiJvIfajeCjk5pbmqYhRhYybMiBZPhBSKfFBcpJe
+tvVvcZPLUino8frP4fiiO8Xzwh3BMMgOOa32fmmAI1mRw6MAyzuR7Jh1q/ltj+OK
+r/MOwMjBH0lHOWANSinaO++wKJc09i1BYmF3ufBHSwTa5Y17zvB/nVZoFklSXLF4
+xvoLSSCVYcR4FuaWt/wAoA==</ds:SignatureValue><ds:KeyInfo><ds:X509Data><ds:X509Certificate>MIIC5zCCAc+gAwIBAgIUU9loIum/Ga+8bv1ZxVowF7U0xyIwDQYJKoZIhvcNAQELBQAwEzERMA8G
+A1UEAwwIQ0EgTeG6q3UwHhcNMjUwMTAxMDAwMDAwWhcNMjgwMTAxMDAwMDAwWjBIMQswCQYDVQQG
+EwJWTjEZMBcGA1UEAwwQQ8O0bmcgdHkgTeG6q3UgQTEeMBwGCgmSJomT8ixkAQEMDk1TVDo5OTAw
+MDAwMDE2MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoH65/9LsdBxjOqS6xYF/s296
+uPoulGEoMJmUMMRWSUyYynU5GvMmW6R7dJLmo2K1bajVQzbBsBPqL8HcTbZBtBVmgoHI/DZ37Pin
+vZcs9v5C0fO0Ezw55k6q+mhjHnPJG1YRR1PIZMNYrsCYxg7rlFIPKunrrGpv4gcntK0Kh5qOpd7T
+M50TjwF1Xqo+OUcjHqTEUhv5HpjeYlqbaviS/KVIVyg+qaUpzbMvEz5IyGt7UU3Q9+Q7ntTlDKA6
+M7lr8IJQD1VIXtW69NAJrO1XeYl2N4b+aq61FvgKz39mETQS1FAh6h/hfWlruLdNuRkF0Z0vEExu
+KE01hsG3IpgMDQIDAQABMA0GCSqGSIb3DQEBCwUAA4IBAQB4KUhu+BXNEtqtJ1xjTtWmgBjJAQ6q
+n17I7Jx3zLkUA3E3+Y1zxVvDDiFvfHfyRHhY6FjeL7ZecQLJXkXjLc3uZxqp8tTEaNErNbeHCU3k
+MXPTt/v1TDI/N3nRkNBXqnWCJbXdVBCzKbcHw92G8jvqM2yMDv/sWzuAoPeR6T1/VE6yqCai9ad9
+Rx0R1QNYbFrplogWKVTlzaKuvaNn8rhuP+hg1/Nzpb1VenNTD6OMJ1Wp9dwnO1aS8cMkEhtR4cGX
+jyUYif5LeJcOv+OWVHosjDOvY7nylnucNNbZ+tnZWPJKCTS/GcR/Ygsf5q2HngAerDW+Skt1grns
+p/YYuo/z
+</ds:X509Certificate></ds:X509Data></ds:KeyInfo><ds:Object Id="sigNBan-T"><ds:SignatureProperties><ds:SignatureProperty Target="#sigNBan"><SigningTime>2026-12-01T09:00:00</SigningTime></ds:SignatureProperty></ds:SignatureProperties></ds:Object></ds:Signature></NBan><NMua/><CQT/></DSCKS></HDon>

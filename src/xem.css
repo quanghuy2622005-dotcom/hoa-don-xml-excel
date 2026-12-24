@@ -44,6 +44,8 @@ button:disabled { opacity:.45; cursor:default }
 .tips strong { display:block; color:var(--ink); margin-bottom:2px }
 #notice { font-size:.9rem; padding-top:16px; border-top:1px solid var(--line); margin:24px auto 0 }
 #status:not(:empty) { font-weight:600; margin:18px 0 12px }
+#proof { margin:-6px 0 12px }
+#proof.bad { font-weight:700; color:var(--warn) }
 details,.warnings { color:var(--warn); background:var(--warnbg); border-radius:8px; padding:12px 16px; margin:12px 0 }
 summary { cursor:pointer; font-weight:600 }
 #messages { max-height:220px; overflow:auto; padding-left:22px }
@@ -67,6 +69,13 @@ article {
   background:var(--card); margin:20px 0 0; padding:32px 40px; border-radius:10px;
   border:1px solid var(--line); border-top:4px solid var(--main); font-variant-numeric:tabular-nums;
 }
+.signs { margin:18px 0 14px; padding-top:14px; border-top:1px solid var(--line); font-size:.9em; break-inside:avoid }
+.sign { margin-top:6px }
+.sign p+p,.limit { color:var(--soft) }
+.sign.sai { color:var(--warn); background:var(--warnbg); border-radius:8px; padding:10px 14px }
+.sign.sai p+p { color:inherit }
+.limit,.advice { margin-top:6px }
+.advice { color:var(--warn); font-weight:600 }
 article header { text-align:center; padding-bottom:20px; border-bottom:1px solid var(--line) }
 .label,h3 { text-transform:uppercase; letter-spacing:.08em; font-weight:700; font-size:.8rem; color:var(--main) }
 h2 { margin:4px 0; font-size:1.55rem; line-height:1.3 }
@@ -149,5 +158,10 @@ article footer { border-top:1px solid var(--line); padding-top:12px }
   caption,thead { break-after:avoid }
   .totals { margin:4mm 0 }
   dl { max-width:98mm }
+  .signs { margin:3mm 0 2mm; padding-top:2mm; font-size:8pt; line-height:1.25 }
+  .sign,.sign.sai { margin-top:1mm; padding:0; background:none; color:#332508 }
+  .sign:not(.sai) { color:inherit }
+  .advice { color:#332508 }
+  .limit,.advice { margin-top:1mm }
   article footer { padding-top:2mm }
 }
