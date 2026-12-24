@@ -32,7 +32,8 @@ video{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;bac
 </ol>
 <aside><code>=COUNTIFS($D$2:$D$501,D2,$E$2:$E$501,E2,$F$2:$F$501,F2,$G$2:$G$501,G2)</code></aside>
 <p>Thay 501 bằng hàng dữ liệu cuối, bỏ các dòng tổng. Nếu Excel báo lỗi cú pháp, đổi dấu phẩy ngăn đối số thành dấu chấm phẩy.</p>
-<p>Chọn riêng Z2 đến Z501, vào <strong>Home → Conditional Formatting → Highlight Cells Rules → Greater Than</strong>, nhập <strong>1</strong>. Kiểm tra các hàng được tô màu. Nếu dữ liệu đến từ nhiều nguồn, rà lại khoảng trắng, dấu gạch trong MST và cách ghi số 0 đầu. Công thức chỉ đếm lần gặp, không so từng mặt hàng.</p>
+<p>Chọn Z2 đến ô cuối vừa tính, vào <strong>Home → Conditional Formatting → Highlight Cells Rules → Greater Than</strong>, nhập <strong>1</strong>, chọn màu nền rồi bấm <strong>OK</strong>. Chỉ các ô đếm lớn hơn 1 ở cột Z đổi màu. Đọc ngang từng hàng đó để đối chiếu.</p>
+<p>Ví dụ, với 7 dòng dữ liệu ở hàng 2–8 và một cặp trùng, hai ô hiện số 2 và cùng được tô màu. Năm ô còn lại hiện 1. Nếu dữ liệu đến từ nhiều nguồn, rà lại khoảng trắng, dấu gạch trong MST và cách ghi số 0 đầu. Công thức chỉ đếm lần gặp, không so từng mặt hàng.</p>
 
 <h2>Nếu còn XML, kiểm tra cả nội dung</h2>
 <p>Chọn tất cả file cần so trong một lần. Xem <strong>Bản trùng đã bỏ</strong>, rồi bấm <strong>Tải file Excel</strong>. Tại trang <em>Cần kiểm tra</em>, đọc ba cột <em>Mức</em>, <em>Nội dung</em> và <em>File gốc</em>.</p>

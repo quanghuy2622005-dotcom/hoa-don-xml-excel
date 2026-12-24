@@ -37,10 +37,10 @@ video{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;bac
 <p>Nếu tổng thuế ghi là 61.000 đồng, cộng cột cuối sẽ thấy khớp. Nhưng 200.000 × 10% chỉ bằng 20.000. Cần xem lại nhóm thứ hai vì số đã ghi cao hơn phép nhân 1.000 đồng.</p>
 
 <h2>Tự kiểm tra trong Excel</h2>
-<p>Với một hóa đơn hoặc khi muốn thấy cả chênh lệch nhỏ, tính tay trong Excel thuận tiện hơn. Tạo bảng trống với bốn cột theo thứ tự trên.</p>
+<p>Với một hóa đơn hoặc khi muốn thấy cả chênh lệch nhỏ, tính tay trong Excel thuận tiện hơn. Tạo bảng trống với bốn cột A–D theo thứ tự trên. Thêm cột E là <em>Chênh lệch</em>. Nhập số tiền liền các chữ số, ví dụ <code>500000</code>, để tránh nhầm dấu phân cách.</p>
 <ol>
 <li>Nhập tỷ lệ ở A2 như <strong>8%</strong>, tiền chưa thuế ở B2 và tiền thuế đã ghi ở D2. Tại C2 nhập <code>=B2*A2</code>. Nhập <code>=D2-C2</code> ở E2 để thấy phần chênh.</li>
-<li>Làm tương tự ở hàng 3 cho nhóm thứ hai. So <code>=SUM(D2:D3)</code> với tổng thuế trên bản gốc. Nếu có thêm nhóm, kéo dài vùng tính tương ứng.</li>
+<li>Làm tương tự ở hàng 3 cho nhóm thứ hai. Nhập <code>=SUM(C2:C3)</code> ở C4 và <code>=SUM(D2:D3)</code> ở D4. Bạn sẽ thấy C4 bằng 60.000, D4 bằng 61.000 và E3 bằng 1.000. So D4 với tổng thuế trên bản gốc. Nếu có thêm nhóm, đặt công thức bên dưới nhóm cuối và kéo dài vùng tính tương ứng.</li>
 <li>Nếu tỷ lệ là chữ, bị thiếu hoặc không đọc được, ghi chú để kiểm tra riêng. Tránh tự thay bằng 0%. Khi lệch ít, tăng số chữ số thập phân hiển thị để xem có chênh do làm tròn từng dòng hay không.</li>
 </ol>
 

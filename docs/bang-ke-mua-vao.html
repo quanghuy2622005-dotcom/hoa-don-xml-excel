@@ -35,7 +35,7 @@ video{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;bac
 
 <h2>Tính tổng sau khi lọc</h2>
 <p>Dòng <strong>CỘNG MỌI HÓA ĐƠN ĐÃ NHẬP</strong> ở cuối trang là số đã ghi sẵn theo loại tiền. Lọc theo tháng hay người mua sẽ không tính lại dòng này. Bảng Excel còn có thể chứa phiếu xuất kho mà tổng của công cụ đã bỏ qua. Hãy loại các phiếu đó khỏi vùng cần cộng bằng bộ lọc <em>Mẫu số</em> (mẫu 6 trong công cụ).</p>
-<p>Giả sử các dòng hóa đơn nằm từ hàng 2 đến 101 và bạn đã lọc chỉ còn những dòng cần tính. Nhập công thức ở vùng trống ngoài bảng, chẳng hạn AA1 đến AA3. Thay 101 bằng hàng hóa đơn cuối, <strong>không lấy hàng tổng</strong>.</p>
+<p>Trước khi lọc, xem hàng cuối còn số thứ tự ở cột A. Giả sử dữ liệu nằm từ hàng 2 đến 101. Thay 101 trong các công thức dưới đây bằng số hàng cuối vừa tìm, <strong>không lấy hàng tổng</strong>. Nhập lần lượt vào <strong>AA1, AB1 và AC1</strong> để cả ba ô vẫn hiện khi Excel ẩn các hàng bị lọc.</p>
 <table>
 <thead><tr><th scope="col">Khoản đang hiển thị</th><th scope="col">Công thức</th></tr></thead>
 <tbody>
@@ -45,11 +45,12 @@ video{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;bac
 </tbody>
 </table>
 <p>Nếu Excel dùng dấu chấm phẩy để ngăn đối số, thay dấu phẩy trong công thức. Thử lọc còn một hóa đơn và so cả ba kết quả với bản gốc trước khi mở rộng bộ lọc.</p>
+<aside><strong>Ví dụ chọn thừa một hàng.</strong> Với 11 hóa đơn giả ở hàng 2–12, <code>=SUBTOTAL(109,O2:O12)</code> cho 36.024.270 đồng khi chưa lọc. Nếu lấy cả hàng 13 chứa tổng VND, kết quả thành 72.048.540 đồng. Excel có thể tự chọn cả hàng này.</aside>
 
 <h2>Khi đã có danh sách từ phần mềm kế toán</h2>
-<p>Nếu danh sách đã có phân loại mua vào và ghi chú nội bộ, dùng bản xuất đó sẽ giữ được thông tin mà XML không có. Trong Excel, chọn vùng dữ liệu gồm cả tiêu đề, bỏ dòng tổng, rồi vào <strong>Insert → PivotTable → New Worksheet</strong>.</p>
+<p>Nếu danh sách đã có phân loại mua vào và ghi chú nội bộ, dùng bản xuất đó sẽ giữ được thông tin mà XML không có. Trong Excel, chọn vùng dữ liệu gồm cả tiêu đề, bỏ dòng tổng, rồi vào <strong>Insert → PivotTable</strong>. Kiểm tra <em>Table/Range</em> trước khi chọn <strong>New Worksheet → OK</strong>. Trong ví dụ trên, dùng <code>A1:Y12</code>.</p>
 <ul>
-<li>Đưa ngày lập và loại tiền vào <em>Filters</em>. Chọn một kỳ và một đồng tiền.</li>
+<li>PivotTable có thể lấy cả các hàng bị ẩn trên trang nguồn. Đưa ngày lập và loại tiền vào <em>Filters</em> rồi chọn lại một ngày hoặc nhiều ngày trong kỳ và một đồng tiền. Nếu bảng gồm nhiều đơn vị, lọc lại cả MST người mua. Tách các hàng chưa đối chiếu khỏi dữ liệu nguồn hoặc thêm cột đánh dấu và lọc theo cột đó.</li>
 <li>Kéo MST người bán và tên người bán vào <em>Rows</em>. Đưa tổng thanh toán vào <em>Values</em>, kiểm tra đang dùng <em>Sum</em>. Nếu chỉ thấy <em>Count</em>, kiểm tra cột tiền có bị lưu dạng chữ không.</li>
 <li>Đối chiếu một nhà cung cấp với danh sách gốc. Nếu một hóa đơn chiếm nhiều hàng, kiểm tra xem bạn có đang cộng lặp tổng thanh toán theo từng món không.</li>
 </ul>

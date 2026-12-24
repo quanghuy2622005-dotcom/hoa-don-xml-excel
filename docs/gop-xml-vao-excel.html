@@ -17,6 +17,7 @@ th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-ali
 main{overflow-wrap:anywhere}code{font-size:.94em}nav{border-top:1px solid var(--line);margin-top:36px}nav h2{margin-top:20px}
 aside{padding:14px 18px;border-left:4px solid var(--main);background:var(--card);margin:20px 0}ul,ol{padding-inline-start:1.5em}
 video{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#17332a}
+pre{overflow:auto;max-width:100%;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:8px;font-size:.9rem;line-height:1.5}
 </style>
 </head>
 <body>
@@ -40,12 +41,54 @@ video{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;bac
 <ol>
 <li>Chọn <strong>Data → Get Data → From File → From Folder</strong>. Trỏ đến thư mục XML rồi kiểm tra danh sách file.</li>
 <li>Chọn <strong>Combine → Combine &amp; Transform Data</strong>. Trong cửa sổ dùng file mẫu, chọn bảng chứa dữ liệu hóa đơn và xác nhận.</li>
-<li>Trong cửa sổ chỉnh truy vấn, dùng nút hai mũi tên ở đầu cột chứa <em>Table</em> để mở dần <code>DLHDon</code>, <code>TTChung</code> và <code>NDHDon</code> nếu còn lồng nhau. Lấy số, ngày, người bán và tổng tiền từ <code>TToan</code>. Giữ cột tên file nguồn.</li>
+<li>Trong cửa sổ chỉnh truy vấn, dùng nút hai mũi tên ở đầu cột chứa <em>Table</em> để mở <code>DLHDon</code> nếu còn lồng nhau. Lấy số và ngày từ <code>TTChung</code>. Trong <code>NDHDon</code>, mở <code>NBan</code> để lấy tên người bán và <code>TToan</code> để lấy tổng thanh toán. Giữ cột tên file nguồn.</li>
 <li>Đặt số hóa đơn và mã số thuế thành <strong>Text</strong> trước bước tự đổi sang số. Nếu đã mất số 0, xóa bước <em>Changed Type</em> đã gây mất số rồi đặt lại kiểu.</li>
 <li>Kiểm tra hai file cho đúng hai dòng, chọn <strong>Home → Close &amp; Load</strong>. Lần sau thêm XML cùng mẫu vào thư mục và chọn <strong>Data → Refresh All</strong>.</li>
 </ol>
 <p>Nếu một hóa đơn có ba món mà tổng thanh toán lặp ba lần, hãy kiểm tra bước mở rộng danh sách hàng. Tạo truy vấn riêng cho chi tiết hàng và giữ truy vấn tổng ở mức một dòng mỗi hóa đơn. Với nhiều cấu trúc XML khác nhau, tách thư mục theo mẫu trước khi gộp.</p>
-<p>Tham khảo hướng dẫn Microsoft về <a href="https://support.microsoft.com/en-us/excel/import-data-from-a-folder-with-multiple-files-power-query">gộp file trong thư mục</a> và <a href="https://learn.microsoft.com/en-us/power-query/connectors/xml">đọc XML lồng nhau</a> (tra ngày 25/12/2026).</p>
+<h2>Mã Power Query mẫu cho thư mục XML</h2>
+<p>Nếu khó tìm đúng cột trong bảng lồng nhau, bạn có thể dùng truy vấn dưới đây thay cho bước <em>Combine</em>. Mỗi file cần có một <code>HDon</code> ở ngoài cùng, một <code>DLHDon</code> bên trong và đủ các trường trong mẫu. Chỉ đọc XML ngay trong thư mục đã chọn, bỏ qua ZIP và thư mục con.</p>
+<ol>
+<li>Trong Excel, chọn <strong>Data → Get Data → From Other Sources → Blank Query</strong>. Đặt tên truy vấn là <em>DocXML</em>.</li>
+<li>Trong cửa sổ Power Query, mở <strong>Home → Advanced Editor</strong>. Chọn hết mã có sẵn rồi dán toàn bộ đoạn từ <code>let</code> đến hết. Thay <code>D:\HoaDon</code> bằng đường dẫn thư mục XML của bạn, giữ nguyên hai dấu nháy. Giữ dấu phẩy trong mã M kể cả khi Excel dùng dấu chấm phẩy cho công thức.</li>
+<li>Bấm <strong>Done</strong>, kiểm tra cột <em>Name</em> (tên file) và <em>SoHD</em> (số hóa đơn). Chọn <strong>Home → Close &amp; Load</strong> để đưa bảng ra trang tính. Thêm một XML cùng mẫu vào thư mục, bấm <strong>Data → Refresh All</strong> rồi kiểm tra tên file mới.</li>
+</ol>
+<pre tabindex="0" aria-label="Mã M để sao chép"><code>let
+    ThuMuc = "D:\HoaDon",
+    Tep = Table.SelectRows(Folder.Contents(ThuMuc),
+        each Text.Lower([Extension]) = ".xml" and [Content] is binary),
+    The = (bang, ten) =&gt; Table.SingleRow(
+        Table.SelectRows(bang, each [Name] = ten))[Value],
+    Doc = (tep) =&gt;
+        let
+            hd = The(The(Xml.Document(tep), "HDon"), "DLHDon"),
+            tt = The(hd, "TTChung"),
+            nd = The(hd, "NDHDon"),
+            ban = The(nd, "NBan"),
+            tien = The(nd, "TToan")
+        in
+            [SoHD = The(tt, "SHDon"),
+             MauSo = The(tt, "KHMSHDon"),
+             KyHieu = The(tt, "KHHDon"),
+             Ngay = Date.FromText(The(tt, "NLap"), "en-US"),
+             MSTBan = The(ban, "MST"),
+             NguoiBan = The(ban, "Ten"),
+             TienTe = The(tt, "DVTTe"),
+             Tong = Number.FromText(The(tien, "TgTTTBSo"), "en-US")],
+    Cot = {"SoHD","MauSo","KyHieu","Ngay","MSTBan","NguoiBan","TienTe","Tong"},
+    Bang = Table.AddColumn(Tep, "HD", each
+        let
+            r = Doc([Content]),
+            n = try List.NonNullCount(Record.FieldValues(r)) otherwise 0
+        in
+            if n = List.Count(Cot) then r else [SoHD = "CẦN KIỂM TRA"]),
+    KetQua = Table.ExpandRecordColumn(
+        Table.SelectColumns(Bang, {"Name","HD"}), "HD", Cot)
+in
+    Table.TransformColumnTypes(KetQua, {{"SoHD", type text},
+        {"MSTBan", type text}, {"Ngay", type date}, {"Tong", type number}})</code></pre>
+<aside><strong>Đếm file trước khi cộng tiền.</strong> Truy vấn này giữ cả file trùng. Trong lần thử bằng Excel với dữ liệu giả, thêm một XML làm số dòng tăng từ 11 lên 12. Hai file cùng chứa hóa đơn số 322 nên chỉ có 11 hóa đơn khác nhau. Khi <a href="tim-hoa-don-trung.html">rà trùng</a>, dùng các cột <em>MauSo, KyHieu, SoHD, MSTBan</em> (C, D, B, F trong bảng mẫu này nếu bắt đầu ở A1). Tách từng loại tiền trước khi cộng. Nếu thấy <em>CẦN KIỂM TRA</em> hoặc ô trống, mở lại file ở cột <em>Name</em>. Đừng coi ô tiền trống là 0.</aside>
+<p>Tham khảo hướng dẫn Microsoft về <a href="https://support.microsoft.com/en-us/excel/import-data-from-a-folder-with-multiple-files-power-query">gộp file trong thư mục</a>, <a href="https://learn.microsoft.com/en-us/power-query/connectors/xml">đọc XML lồng nhau</a> và <a href="https://support.microsoft.com/en-us/excel/create-load-or-edit-a-query-in-excel-power-query">tạo truy vấn trống rồi đưa kết quả ra Excel</a> (tra ngày 25/12/2026).</p>
 
 <h2>Xem nhanh cách gộp XML vào Excel</h2>
 <video controls playsinline preload="none" width="1280" height="720" poster="video/gop-xml-vao-excel.jpg" aria-label="Xem nhanh cách gộp XML vào Excel"><source src="video/gop-xml-vao-excel.mp4" type="video/mp4"></video>
