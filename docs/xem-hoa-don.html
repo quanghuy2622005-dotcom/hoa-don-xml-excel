@@ -314,7 +314,12 @@ article footer { border-top:1px solid var(--line); padding-top:12px }
     const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
     if (doc.getElementsByTagName('parsererror').length) throw new Error('XML bị lỗi cấu trúc');
     const nodes = Array.from(doc.getElementsByTagNameNS('*', 'DLHDon'));
-    if (!nodes.length) throw new Error('Không thấy dữ liệu hóa đơn điện tử (thẻ DLHDon)');
+    if (!nodes.length) {
+      const has = (k) => doc.getElementsByTagNameNS('*', k).length;
+      if (has('EncryptedData')) throw new Error('Nội dung bị mã hóa, không đọc được');
+      if (has('invoiceData') || (has('Invoice') && has('Content'))) throw new Error('Hóa đơn điện tử mẫu cũ (trước khi có thẻ DLHDon), công cụ chưa hỗ trợ');
+      throw new Error('Không thấy dữ liệu hóa đơn điện tử (thẻ DLHDon)');
+    }
     const invoices = [], errors = [];
     for (const h of doc.getElementsByTagNameNS('*', 'HDon')) {
       if (!h.getElementsByTagNameNS('*', 'DLHDon').length) errors.push({ source, message: 'Có thẻ HDon thiếu dữ liệu hóa đơn (DLHDon)' });
@@ -373,11 +378,26 @@ article footer { border-top:1px solid var(--line); padding-top:12px }
       totalWords: txt(kid(toan, 'TgTTTBChu')),
       code: txt(kid(outer, 'MCCQT') || outer.getElementsByTagNameNS('*', 'MCCQT')[0]),
       signed: !!path(outer, 'DSCKS', 'NBan', 'Signature'),
-      relKind: txt(kid(lq, 'TCHDon')),
+      relKind: txt(kid(lq, 'TCHDon')), relTax: txt(kid(lq, 'MSTCLQuan')),
+      multiFx: txt(kid(tt, 'HDNTGia')) === '1', // thẻ này không bắt buộc nên xét thêm loại tiền ở từng dòng
       relKey: lq ? [txt(kid(lq, 'KHMSHDCLQuan')), txt(kid(lq, 'KHHDCLQuan')), txt(kid(lq, 'SHDCLQuan')).replace(/^0+(?=\d)/, '')].join('|') : '',
       relNo: relBk ? 'Bảng kê ' + relBk : lq ? [txt(kid(lq, 'KHMSHDCLQuan')) + txt(kid(lq, 'KHHDCLQuan')), txt(kid(lq, 'SHDCLQuan'))].filter(Boolean).join(' - ') : '',
       fees: 0, lines: [], rates: [], issues: [],
     };
+    // Hóa đơn tích hợp biên lai (mẫu 8, 9): biên lai nằm ngoài DLHDon.
+    const slips = kids(outer, 'DLBLai').flatMap((b) => [
+      ...kids(b, 'DLBLTPhi').map((x) => path(x, 'NDBLai', 'TTPhi')), ...kids(b, 'DLBLTThue').map((x) => path(x, 'NDBLai', 'TTThue'))]);
+    inv.receipts = slips.length ? sum(slips.map((x) => n(x, 'Tiền biên lai'))) : null;
+    inv.grand = n(path(outer, 'TTTToan', 'TgTTTHDBSo'), 'Tổng gồm biên lai');
+    // Tổng tiền VND phải là số nguyên. "550.000" có thể là 550 hoặc 550 nghìn nên không đoán.
+    const unclear = (k) => /^-?[1-9]\d{0,2}\.\d{3}$/.test(txt(kid(toan, k)));
+    if (inv.currency === 'VND' && unclear('TgTTTBSo')) {
+      for (const [k, key, label] of [['TgTTTBSo', 'total', 'Tổng thanh toán'], ['TgTCThue', 'net', 'Tiền chưa thuế'], ['TgTThue', 'tax', 'Tiền thuế'], ['TTCKTMai', 'discount', 'Chiết khấu']]) {
+        if (!unclear(k)) continue;
+        inv[key] = null;
+        bad.push(label + ' = "' + txt(kid(toan, k)) + '" (không rõ dấu chấm ngăn nghìn hay thập phân)');
+      }
+    }
     const repeated = new Set();
     const unique = (el, names) => {
       for (const k of names) if (kids(el, k).length > 1) repeated.add(k);
@@ -398,9 +418,10 @@ article footer { border-top:1px solid var(--line); padding-top:12px }
         name: txt(kid(l, 'THHDVu')), unit: txt(kid(l, 'DVTinh')),
         qty: n(kid(l, 'SLuong'), 'Số lượng'), price: n(kid(l, 'DGia'), 'Đơn giá'),
         disc: n(kid(l, 'STCKhau'), 'Chiết khấu dòng'), amount: n(kid(l, 'ThTien'), 'Thành tiền'),
-        rate: txt(kid(l, 'TSuat')),
+        rate: txt(kid(l, 'TSuat')), currency: txt(kid(l, 'DVTTe')).toUpperCase(),
       });
     }
+    if (inv.lines.some((l) => l.currency && l.currency !== inv.currency)) inv.multiFx = true;
     for (const r of entries(toan, 'THTTLTSuat', 'LTSuat')) {
       unique(r, ['TSuat', 'ThTien', 'TThue']);
       inv.rates.push({ rate: txt(kid(r, 'TSuat')), net: n(kid(r, 'ThTien'), 'Tiền theo thuế suất'), tax: n(kid(r, 'TThue'), 'Thuế theo thuế suất') });
@@ -435,14 +456,22 @@ article footer { border-top:1px solid var(--line); padding-top:12px }
     if (!inv.date) miss.push(inv.rawDate ? 'ngày lập hợp lệ ("' + inv.rawDate.slice(0, 20) + '")' : 'ngày lập');
     if (!inv.sellerTax) miss.push('MST người bán');
     // Hóa đơn điều chỉnh không đổi tiền được phép không có khối thanh toán.
-    const noMoney = !inv.hasTotals && ['2', '4'].includes(inv.relKind);
+    // Phiếu xuất kho (mẫu 6) theo quy định không có khối này.
+    const noMoney = !inv.hasTotals && (inv.form === '6' || ['2', '4'].includes(inv.relKind));
     if (inv.total === null && !noMoney) miss.push('tổng thanh toán');
     if (!inv.currency) miss.push('loại tiền (không tự coi là VND)');
     if (miss.length) add('Lỗi', 'Thiếu ' + miss.join(', '));
-    if (noMoney) add('Lưu ý', 'Hóa đơn điều chỉnh không có phần tiền');
+    if (noMoney && inv.form !== '6') add('Lưu ý', 'Hóa đơn điều chỉnh không có phần tiền');
     if (inv.date && inv.rawDate.length > 10) add('Cần xem', 'Ngày lập có kèm giờ hoặc múi giờ, đang lấy đúng phần ngày ghi trong file: ' + inv.rawDate.slice(0, 35));
     if (inv.serial && !/^[CK]\d{2}[TDLMNBGHXF][A-Z]{2}$/.test(inv.serial)) add('Cần xem', 'Ký hiệu hóa đơn không đúng dạng: ' + inv.serial);
     else if (inv.serial && inv.date && inv.serial.slice(1, 3) !== inv.date.slice(2, 4)) add('Cần xem', 'Năm trong ký hiệu ' + inv.serial + ' khác năm của ngày lập ' + inv.date.slice(0, 4));
+    if (inv.currency && !/^[A-Z]{3}$/.test(inv.currency)) add('Cần xem', 'Loại tiền "' + inv.currency.slice(0, 20) + '" không phải mã 3 chữ cái, đang tính riêng, không cộng vào VND');
+    else if (inv.currency && inv.currency !== 'VND' && !inv.fx) add('Cần xem', 'Hóa đơn ngoại tệ ' + inv.currency + ' không ghi tỷ giá');
+    if (inv.multiFx) add('Cần xem', 'Hóa đơn nhiều tỷ giá, mỗi dòng một loại tiền. Công cụ chưa hỗ trợ quy đổi nên không đối chiếu các dòng với tổng');
+    if (inv.receipts !== null || inv.grand !== null) {
+      add('Cần xem', 'Hóa đơn tích hợp biên lai thu thuế, phí, lệ phí' + (inv.receipts === null ? '' : ' ' + fmt(inv.receipts)) + '. Bảng chỉ lấy phần hóa đơn'
+        + (inv.grand === null ? '' : ', tổng gồm biên lai ghi trong file là ' + fmt(inv.grand)));
+    }
     if (inv.form === '6') add('Lưu ý', 'Phiếu xuất kho, không cộng vào tổng tiền');
     const odd = inv.lines.filter((l) => l.kind && !/^[1-5]$/.test(l.kind));
     if (odd.length) add('Cần xem', odd.length + ' dòng có mã tính chất lạ: ' + odd[0].kind.slice(0, 10));
@@ -454,8 +483,9 @@ article footer { border-top:1px solid var(--line); padding-top:12px }
       if (st === 'checksum') add('Cần xem', 'MST ' + who + ' sai số kiểm tra: ' + code);
     }
 
+    const whole = !inv.currency || ['VND', 'JPY', 'KRW'].includes(inv.currency); // tiền không dùng phần lẻ
     const paid = inv.lines.filter((l) => !['2', '4'].includes(l.kind) && l.amount !== null).length;
-    const tol = Math.max(2, paid) * (inv.currency === 'VND' || !inv.currency ? 1 : 0.01);
+    const tol = Math.max(2, paid) * (whole ? 1 : 0.01);
     const near = (a, b) => Math.abs(a - b) <= tol + 1e-6;
     const disc = Math.abs(inv.discount || 0);
 
@@ -464,18 +494,18 @@ article footer { border-top:1px solid var(--line); padding-top:12px }
     const rateSum = (k) => (inv.rates.length && inv.rates.every((r) => r[k] !== null || (k === 'tax' && noTax(r.rate))) ? sum(inv.rates.map((r) => r[k])) : null);
     const rNet = rateSum('net'), rTax = rateSum('tax');
     // Loại 2 (khuyến mại) và 4 (ghi chú) không cộng vào tiền hàng; loại 3 là chiết khấu.
-    const goods = inv.lines.filter((l) => !['2', '3', '4'].includes(l.kind) && !(l.kind === '' && l.amount === null && l.qty === null && l.price === null));
+    const goods = inv.multiFx ? [] : inv.lines.filter((l) => !['2', '3', '4'].includes(l.kind) && !(l.kind === '' && l.amount === null && l.qty === null && l.price === null));
     const noAmount = goods.filter((l) => l.amount === null).length;
     if (noAmount) add('Cần xem', noAmount + ' dòng hàng thiếu thành tiền nên không cộng đối chiếu được');
     const gSum = goods.length && !noAmount ? sum(goods.map((l) => l.amount)) : null;
     const gDisc = sum(inv.lines.filter((l) => l.kind === '3').map((l) => Math.abs(l.amount || 0)));
 
-    if (inv.form === '1' && !noMoney) {
+    if (['1', '8'].includes(inv.form) && !noMoney) {
       if (inv.net === null) add('Cần xem', 'Thiếu tổng tiền chưa thuế');
       if (inv.tax === null && !(inv.rates.length && inv.rates.every((r) => noTax(r.rate)))) add('Cần xem', 'Thiếu tổng tiền thuế');
     }
     const net = inv.net !== null ? inv.net : rNet !== null ? rNet : gSum === null ? null : gSum - gDisc;
-    const tax = inv.tax !== null ? inv.tax : rTax !== null ? rTax : inv.form === '1' ? null : 0;
+    const tax = inv.tax !== null ? inv.tax : rTax !== null ? rTax : ['1', '8'].includes(inv.form) ? null : 0;
     if (net !== null && tax !== null && inv.total !== null) {
       const s = sum([net, tax, inv.fees]);
       const cut = inv.other || 0;
@@ -499,7 +529,7 @@ article footer { border-top:1px solid var(--line); padding-top:12px }
     const wrong = goods.filter((l) => {
       if (l.qty === null || l.price === null || l.amount === null) return false;
       const s = l.qty * l.price, d = Math.abs(l.disc || 0);
-      const t = Math.abs(l.qty) * step(l.price) + (Number.isInteger(l.qty) ? 0 : Math.abs(l.price) * step(l.qty)) + (inv.currency === 'VND' ? 1 : 0.01);
+      const t = Math.abs(l.qty) * step(l.price) + (Number.isInteger(l.qty) ? 0 : Math.abs(l.price) * step(l.qty)) + (whole ? 1 : 0.01);
       return ![s, s - d, s + d].some((v) => Math.abs(v - l.amount) <= t + 1e-6);
     });
     if (wrong.length) {
@@ -525,7 +555,9 @@ article footer { border-top:1px solid var(--line); padding-top:12px }
     }
     for (const r of inv.rates) {
       const p = rate(r.rate);
-      if (p === null && !exempt(r.rate)) add('Cần xem', 'Không đọc được thuế suất ' + (r.rate || '(trống)'));
+      // Mã hợp lệ trong danh mục thuế suất nhưng không kèm con số để tính lại.
+      if (/^(KHAC|CTTC|KTPVDC|KTGTT)$/i.test(r.rate)) add('Lưu ý', 'Thuế suất ghi mã ' + r.rate + ', không có con số để tính lại tiền thuế');
+      else if (p === null && !exempt(r.rate)) add('Cần xem', 'Không đọc được thuế suất ' + (r.rate || '(trống)'));
       if (r.net === null) add('Cần xem', 'Nhóm ' + r.rate + ' thiếu tiền hàng');
       if (p > 0 && r.tax === null) add('Cần xem', 'Nhóm ' + r.rate + ' thiếu tiền thuế');
       if (exempt(r.rate) && r.tax) add('Cần xem', 'Nhóm ' + r.rate + ' có tiền thuế ' + fmt(r.tax));
@@ -585,8 +617,13 @@ article footer { border-top:1px solid var(--line); padding-top:12px }
       at.get(key).push(i);
     }
     for (const i of list) {
+      // Đơn vị sau chia tách, sáp nhập thay hóa đơn do MST cũ lập: MST của bản gốc nằm ở MSTCLQuan.
+      const owner = i.relTax.replace(/[\s-]/g, '') || tax(i);
+      if (i.relKind === '3' && list.some((o) => o !== i && tax(o) === owner && !o.relKind && (o.date || '') <= (i.date || '9999'))) {
+        i.issues.push(['Cần xem', 'Thay thế nhiều hóa đơn theo bảng kê nhưng file không ghi số các bản gốc. Nếu bản gốc cũng có trong lô thì tổng đang cộng cả chúng']);
+      }
       if (i.relKind !== '1') continue;
-      const originals = (at.get(tax(i) + '|' + i.relKey) || []).filter((o) => o !== i);
+      const originals = (at.get(owner + '|' + i.relKey) || []).filter((o) => o !== i);
       if (!originals.length) continue;
       for (const old of originals) old.issues.push(['Cần xem', 'Đã bị thay thế bởi hóa đơn ' + i.form + i.serial + ' - ' + i.no + ' trong cùng lô, tổng đang cộng cả hai']);
       i.issues.push(['Cần xem', 'Bản gốc ' + i.relNo + ' cũng có trong lô, tổng đang cộng cả hai']);
@@ -836,7 +873,7 @@ article footer { border-top:1px solid var(--line); padding-top:12px }
     }
     const lines = [], rates = [], issues = [];
     for (const i of inv) {
-      for (const l of i.lines) lines.push([D(i), T(i.serial), T(i.no), T(i.sellerTax), T(i.seller), T(l.stt), T(KIND[l.kind] || l.kind), T(l.sku), T(l.name), T(l.unit), Q(l.qty), Q(l.price), M(l.disc), M(l.amount), T(l.rate), T(i.currency)]);
+      for (const l of i.lines) lines.push([D(i), T(i.serial), T(i.no), T(i.sellerTax), T(i.seller), T(l.stt), T(KIND[l.kind] || l.kind), T(l.sku), T(l.name), T(l.unit), Q(l.qty), Q(l.price), M(l.disc), M(l.amount), T(l.rate), T(l.currency || i.currency)]);
       for (const r of i.rates) rates.push([D(i), T(i.serial), T(i.no), T(i.sellerTax), T(i.seller), T(r.rate), M(r.net), M(r.tax), T(i.currency)]);
       for (const [lv, m] of i.issues) issues.push([lv === 'Lỗi' ? cell(lv, S.error) : lv === 'Cần xem' ? cell(lv, S.warn) : T(lv), T(i.serial), T(i.no), T(i.sellerTax), T(m), T(i.source)]);
     }

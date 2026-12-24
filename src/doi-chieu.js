@@ -295,7 +295,8 @@
     const dropped = new Map(s.dropped.map((d) => [d.source, d.first]));
     return s.xml.map((i) => {
       const r = { source: i.source, n: null, no: i.no, mst: i[mstKey], serial: i.serial, form: i.form, date: i.date, rawDate: i.rawDate,
-        net: i.net, tax: i.tax, total: i.total, bad: [], skip: '', plain: i.form === '2' };
+        net: i.net, tax: i.tax, total: i.total, bad: [], skip: '', plain: i.form === '2',
+        warn: i.issues.map((m) => m[1]).filter((m) => /^(Hóa đơn tích hợp biên lai|Thay thế nhiều hóa đơn theo bảng kê|Hóa đơn nhiều tỷ giá)/.test(m)) };
       if (!s.kept.has(i)) r.skip = 'Bản trùng của ' + (dropped.get(i.source) || 'file khác');
       else if (i.form === '6') r.skip = 'Phiếu xuất kho, không phải hóa đơn bán hàng';
       else if (i.issues.some((m) => m[1].startsWith('Đã bị thay thế'))) r.skip = 'Hóa đơn gốc đã bị thay thế';
@@ -401,6 +402,7 @@
         year = !sameSerial && dates.some((d) => d.slice(0, 4) !== inv.date.slice(0, 4));
         if (year) notes.push('Khác năm và không có ký hiệu để chắc là cùng một hóa đơn');
       }
+      notes.push(...(inv.warn || []));
       if (bad.length) notes.push(...bad.slice(0, 4));
       if (!compared) notes.push('Không có cột tiền nào để so ở cả hai bên');
       const group = bad.length || year || !compared ? 'unsure' : differ ? 'diff' : gap ? 'unsure' : 'ok';

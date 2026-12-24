@@ -37,7 +37,7 @@ Mỗi trang kèm cách làm không cần công cụ này, phần lớn có video
 
 ## Giới hạn
 - Dòng tổng cộng **mọi hóa đơn đã nhập**, kể cả bản bị cảnh báo. Đây không phải số liệu để kê khai ngay.
-- Đã đối chiếu quy tắc với Quyết định 1233/QĐ-CT cho hóa đơn mẫu 1 và 2 thông thường, chưa chạy bộ lược đồ XSD chính thức. Các loại khác vẫn được trích ra nhưng kiểm tra chưa đủ.
+- Đã đối chiếu quy tắc với Quyết định 1233/QĐ-CT (phiên bản 2.1.1) và thử 48 kiểu hóa đơn giả dựng theo văn bản này; chưa có lược đồ XSD chính thức để chạy. Biên lai trong hóa đơn mẫu 8, 9 và hóa đơn nhiều tỷ giá chỉ được cảnh báo, chưa tính vào bảng.
 - Không xác thực chữ ký số và không tra trạng thái hóa đơn trên hệ thống của cơ quan thuế. Hãy tra cứu tại hoadondientu.gdt.gov.vn trước khi kê khai.
 - Chỉ đọc hóa đơn có thẻ `DLHDon`. Chưa đọc hóa đơn mẫu cũ, PDF hay ảnh.
 - Chưa hỗ trợ ZIP có mật khẩu và ZIP64. Tối đa 1 GB dữ liệu mỗi lần.

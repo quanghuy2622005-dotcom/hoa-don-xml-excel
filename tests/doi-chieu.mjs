@@ -242,6 +242,13 @@ await test('DC25 tên cột thường gặp', async () => {
     assert.deepEqual(got, want, head);
   }
 });
+await test('DC29 cảnh báo về biên lai và bảng kê thay thế hiện ở mục khớp', async () => {
+  const slip = xml({ no: 2, form: 8 }).replace('</DLHDon>', '</DLHDon><TTTToan><TgTTTHDBSo>1200000</TgTTTHDBSo></TTTToan>');
+  const many = xml({ no: 3, rel: '<TTHDLQuan><TCHDon>3</TCHDon><SBKCLQuan>BK01</SBKCLQuan></TTHDLQuan>' });
+  assert.deepEqual(await run([...X({}), F('b.xml', slip), F('k.xml', many)], so([good, good.replace('1;', '2;'), good.replace('1;', '3;')])), { ok: 3 });
+  const notes = (await rows('ok')).map((r) => r['Ghi chú']);
+  assert.match(notes[1], /tích hợp biên lai/); assert.match(notes[2], /không ghi số các bản gốc/);
+});
 await test('DC26 cột thuế của mẫu bảng kê, dòng đánh số cột, cảnh báo cột chưa so', async () => {
   const head = 'Ký hiệu;Số hóa đơn;Ngày;Mã số thuế;Giá trị HHDV mua vào chưa có thuế;Thuế GTGT đủ điều kiện khấu trừ thuế';
   const list = so(['[1];[2];[3];[4];[5];[6]', `C26TAA;1;01/12/2026;${A};1.000.000;90.000`], head);

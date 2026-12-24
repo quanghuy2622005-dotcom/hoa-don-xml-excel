@@ -83,6 +83,51 @@ await test('chiết khấu, khuyến mại, ghi chú, phí không gây báo nh�
     F('2.xml', invoice({ no: 2, total: 1380000, extraT: '<DSLPhi><LPhi><TLPhi>Phí</TLPhi><TPhi>10000</TPhi></LPhi></DSLPhi>' }))]);
   assert.deepEqual(r.invoices.map((i) => i.issues), [[], []]); assert.equal(r.invoices[1].fees, 10000);
 });
+// ---- CL4: khác biệt so với QĐ 1233/QĐ-CT (phiên bản 2.1.1) ----
+const flags = (i) => i.issues.filter(([lv]) => lv !== 'Lưu ý').map((m) => m[1]).join(' | ');
+await test('CL4 01 mẫu 8 và 9: báo có biên lai ngoài phần hóa đơn', async () => {
+  const slip = '<DLBLai><DLBLTPhi><NDBLai><TPhi><TLPhi>Lệ phí</TLPhi><TPhi>150000</TPhi></TPhi><TTPhi>150000</TTPhi></NDBLai></DLBLTPhi><DLBLTThue><NDBLai><TTThue><TTThue>50000</TTThue></TTThue></NDBLai></DLBLTThue></DLBLai><TTTToan><TgTTTHDBSo>1570000</TgTTTHDBSo></TTTToan>';
+  const r = await read(['8', '9'].map((form, k) => F(form + '.xml', invoice({ form, no: k + 1 }).replace('</DLHDon>', '</DLHDon>' + slip))));
+  for (const i of r.invoices) { assert.equal(i.total, 1370000); assert.match(flags(i), /tích hợp biên lai .* 200\.000\..* 1\.570\.000/); }
+});
+await test('CL4 02 thay thế hóa đơn của MST cũ sau sáp nhập', async () => {
+  const old = '0108888888', rel = (mst) => `<TTHDLQuan><TCHDon>1</TCHDon>${mst}<KHMSHDCLQuan>1</KHMSHDCLQuan><KHHDCLQuan>C26TAA</KHHDCLQuan><SHDCLQuan>1</SHDCLQuan></TTHDLQuan>`;
+  const r = await read([F('goc.xml', invoice({ sell: old })), F('thay.xml', invoice({ no: 2, rel: rel(`<MSTCLQuan>${old}</MSTCLQuan>`) }))]);
+  assert.match(flags(r.invoices.find((i) => i.no === '1')), /Đã bị thay thế bởi hóa đơn 1C26TAA - 2/);
+  assert.match(flags(r.invoices.find((i) => i.no === '2')), /tổng đang cộng cả hai/);
+  const other = await read([F('goc.xml', invoice({ sell: old })), F('thay.xml', invoice({ no: 2, rel: rel('') }))]);
+  assert.ok(other.invoices.every((i) => !flags(i))); // khác MST mà không có MSTCLQuan thì không nối bừa
+});
+await test('CL4 03 thay thế nhiều hóa đơn qua bảng kê', async () => {
+  const many = invoice({ no: 3, rel: '<TTHDLQuan><TCHDon>3</TCHDon><SBKCLQuan>BK01</SBKCLQuan></TTHDLQuan>' });
+  const both = await read([F('1.xml', invoice()), F('3.xml', many)]), alone = await read([F('3.xml', many)]);
+  assert.match(flags(both.invoices.find((i) => i.no === '3')), /không ghi số các bản gốc/); assert.equal(flags(alone.invoices[0]), '');
+});
+await test('CL4 04 tổng "550.000" không bị đọc thành 550 đồng', async () => {
+  const total = (s) => invoice({ lines: [{ q: 1, p: 500000, r: '10%' }] }).replace(/<TgTCThue>.*?<\/TgTCThue><TgTThue>.*?<\/TgTThue><TgTTTBSo>.*?<\/TgTTTBSo>/, s);
+  const t = (a, b, c) => `<TgTCThue>${a}</TgTCThue><TgTThue>${b}</TgTThue><TgTTTBSo>${c}</TgTTTBSo>`;
+  const [bad, zeros] = (await Promise.all([t('500.000', '50.000', '550.000'), t('500000.000', '50000.000', '550000.000')].map((s) => read([F('a.xml', total(s))])))).map((r) => r.invoices[0]);
+  assert.deepEqual([bad.net, bad.tax, bad.total], [null, null, null]); assert.match(flags(bad), /^Không đọc được số: Tổng thanh toán = "550\.000"/);
+  assert.deepEqual([zeros.net, zeros.tax, zeros.total, zeros.issues], [500000, 50000, 550000, []]);
+});
+await test('CL4 05 loại tiền lạ, thiếu tỷ giá, nhiều tỷ giá', async () => {
+  const usd = invoice({ no: 2, cur: 'USD' }).replace(/<TGia>.*?<\/TGia>/, '');
+  const mix = invoice({ no: 3 }).replace('<DVTTe>VND</DVTTe>', '').replace('<TSuat>8%</TSuat></HHDVu>', '<TSuat>8%</TSuat><DVTTe>EUR</DVTTe></HHDVu>');
+  const r = await read([F('1.xml', invoice({ cur: 'VNĐ' })), F('2.xml', usd), F('3.xml', mix)]);
+  assert.match(flags(r.invoices[0]), /Loại tiền "VNĐ"/); assert.match(flags(r.invoices[1]), /không ghi tỷ giá/); assert.match(flags(r.invoices[2]), /nhiều tỷ giá/);
+  assert.equal(r.invoices[2].lines[1].currency, 'EUR');
+});
+await test('CL4 06 không báo nhầm: mã thuế suất, yên Nhật, phiếu kho không có tiền', async () => {
+  const codes = ['KHAC', 'CTTC', 'KTPVDC', 'KTGTT'].map((r, k) => F(r + '.xml', invoice({ no: k + 1, lines: [{ q: 1, p: 1000000, r }] })));
+  const yen = invoice({ no: 8, cur: 'JPY', fx: 165, lines: [{ q: 1, p: 12345, r: '10%' }] }).replaceAll('1234.5', '1235').replace('13579.5', '13580');
+  const stock = invoice({ no: 9, form: '6', serial: 'K26NAA', code: '' }).replace(/<TToan>.*<\/TToan>/, '');
+  const r = await read([...codes, F('yen.xml', yen), F('kho.xml', stock)]);
+  assert.deepEqual(r.errors, []); assert.deepEqual(r.invoices.map(flags), ['', '', '', '', '', '']);
+});
+await test('CL4 07 mẫu cũ và nội dung mã hóa: nói đúng lý do', async () => {
+  const r = await read([F('v.xml', '<inv:invoice xmlns:inv="urn:x"><inv:invoiceData/></inv:invoice>'), F('n.xml', '<Invoice><Content/></Invoice>'), F('m.xml', '<HDon><e:EncryptedData xmlns:e="urn:e"/></HDon>'), F('k.xml', '<a/>')]);
+  assert.deepEqual(r.errors.map((e) => e.message.slice(0, 16)), ['Hóa đơn điện tử ', 'Hóa đơn điện tử ', 'Nội dung bị mã h', 'Không thấy dữ li']);
+});
 await test('mã số thuế', async () => {
   const got = await page.evaluate((s) => [s, s + '-001', '012345678901', '0100109107', '12345', ''].map(HoaDon.taxCodeState), SELL);
   assert.deepEqual(got, ['ok', 'ok', 'ok', 'checksum', 'format', 'format']);
