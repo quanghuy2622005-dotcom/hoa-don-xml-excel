@@ -497,7 +497,7 @@ await test('Xem 01 liên kết, mô tả, cảnh báo và CSP độc lập', asy
   assert.equal(await view('link[rel=canonical]').getAttribute('href'), site + 'xem-hoa-don.html');
   assert.match(await viewer.title(), /Xem và in hóa đơn XML/);
   assert.match(await view('meta[name=description]').getAttribute('content'), /PDF/);
-  assert.deepEqual(await view('nav a').evaluateAll((links) => links.map((a) => a.href)), [site, site + 'huong-dan.html', site + 'doi-chieu-so.html']);
+  assert.deepEqual(await view('nav a').evaluateAll((links) => links.map((a) => a.href)), [site, site + 'huong-dan.html', site + 'doi-chieu-so.html', site + 'en/view-invoice.html']);
   assert.equal(await view('meta[http-equiv]').getAttribute('content'), await page.locator('meta[http-equiv]').getAttribute('content'));
   assert.equal(await view('script[src],link[rel=stylesheet]').count(), 0);
   assert.match(await view('#notice').innerText(), /bản xem lại từ dữ liệu XML.*không phải bản thể hiện chính thức.*chỉ đối chiếu nội dung với chữ ký số.*không xác nhận hóa đơn hợp lệ/);

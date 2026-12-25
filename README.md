@@ -10,6 +10,9 @@ Chỉ cần đọc hoặc in vài hóa đơn? Dùng trang **[Xem và in hóa đ�
 
 Cần biết sổ kế toán thiếu hay lệch hóa đơn nào? Dùng trang **[Đối chiếu hóa đơn với sổ kế toán](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/doi-chieu-so.html)**: chọn XML, ZIP hoặc bảng Excel ở một bên, sổ `.xlsx` hoặc `.csv` ở bên kia. Trang chia kết quả thành khớp, lệch tiền, chỉ có một bên và không chắc, kèm số dòng trong sổ. Có nút thử với dữ liệu giả.
 
+## In English
+Free browser tools for Vietnamese e-invoice XML files, with English labels and Excel headings: **[XML to Excel](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/en/)**, **[view and print](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/en/view-invoice.html)**, **[reconcile with a ledger](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/en/reconcile.html)** (English or Vietnamese `.xlsx`, `.csv`) and a **[short guide with a glossary](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/en/guide.html)**. Files stay on your computer. Invoice data is not translated. The digital signature check is experimental. Tested only on made-up invoices and public samples, not on real invoices yet.
+
 ## Hướng dẫn theo việc cần làm
 Mỗi trang kèm cách làm không cần công cụ này, phần lớn có video khoảng một phút.
 - [Mở file XML hóa đơn](https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/mo-file-xml-hoa-don.html)
@@ -62,8 +65,11 @@ node build.mjs
 PLAYWRIGHT=<thư mục có node_modules/playwright-core> node tests/run.mjs
 PLAYWRIGHT=<thư mục có node_modules/playwright-core> node tests/doi-chieu.mjs
 PLAYWRIGHT=<thư mục có node_modules/playwright-core> node tests/chu-ky.mjs
+PLAYWRIGHT=<thư mục có node_modules/playwright-core> node tests/en.mjs
 python tests/check_xlsx.py tests/out/ket-qua.xlsx
 ```
+Bản tiếng Anh trong `docs/en/` sinh từ cùng mã nguồn: `build.mjs` thay chuỗi theo bảng `src/en.mjs` và dừng nếu có chuỗi chưa dịch. Riêng `docs/en/guide.html` viết tay.
+
 Kiểm thử cần Microsoft Edge, `playwright-core` và `openpyxl`. Sản phẩm không dùng thư viện ngoài.
 
 Mã nguồn được viết với sự hỗ trợ của AI.

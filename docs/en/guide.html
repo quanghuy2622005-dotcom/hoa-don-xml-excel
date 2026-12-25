@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to open Vietnam e-invoice XML, convert it to Excel and reconcile it</title>
+<meta name="description" content="A short English guide to Vietnamese e-invoice (hóa đơn điện tử) XML files: open and print them, merge them into Excel, reconcile them with a ledger, and what the Vietnamese terms mean.">
+<link rel="canonical" href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/en/guide.html">
+<link rel="alternate" hreflang="vi" href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/huong-dan.html">
+<link rel="alternate" hreflang="en" href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/en/guide.html">
+<link rel="alternate" hreflang="x-default" href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/en/guide.html">
+<style>
+:root{color-scheme:light dark;--bg:#f5f7f6;--card:#fff;--ink:#17211e;--soft:#56645f;--line:#d5ddda;--main:#0f5c4d;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#111715;--card:#1a2220;--ink:#e8efec;--soft:#a3b1ac;--line:#33403c;--main:#5cc4ab;--on:#08201a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Segoe UI",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 72px}h1{font-size:clamp(1.7rem,5vw,2.3rem);line-height:1.2;margin:0 0 12px}h2{font-size:1.35rem;margin:40px 0 8px}
+a{color:var(--main)}.go{display:inline-block;background:var(--main);color:var(--on);font-weight:600;padding:10px 20px;border-radius:8px;text-decoration:none;margin:8px 0}
+img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card)}
+th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}li{margin:6px 0}:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<p><a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/en/">XML to Excel</a> · <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/en/view-invoice.html">View and print</a> · <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/en/reconcile.html">Reconcile with ledger</a> · <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/huong-dan.html" lang="vi" hreflang="vi">Tiếng Việt</a></p>
+<h1>Working with Vietnam e-invoice XML files in English</h1>
+<p>Sellers in Vietnam send e-invoices as an XML file, often with a PDF copy. This guide shows how to read those files, put them in Excel and compare them with your books, without reading Vietnamese. The tools are free, run in your browser and do not upload your invoices.</p>
+<p><strong>Trial version.</strong> It has been tested on made-up invoices and public sample files, but not tested on real invoices yet. Compare your first few results with the originals.</p>
+
+<h2 id="open">1. Open and print an XML invoice</h2>
+<ol>
+<li>Open <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/en/view-invoice.html">View and print</a> and press <strong>Choose XML or ZIP files</strong>. A ZIP does not need to be unpacked.</li>
+<li>Read the invoice with English labels. Company names, item descriptions and the amount in words stay in Vietnamese, exactly as in the file.</li>
+<li>Press <strong>Print this invoice</strong>, or choose “Save as PDF” in the print dialog.</li>
+</ol>
+<p>This view is rebuilt from the data. It is not the issuer's official rendering or a certified translation. Dates are shown as year-month-day, and amounts as 1,234,567.89.</p>
+<p>The page also has an <strong>experimental</strong> check that compares the content with the digital signature in the file. A match does not prove that the invoice is genuine, and a mismatch does not prove that someone changed it.</p>
+
+<h2 id="excel">2. Convert XML invoices to Excel</h2>
+<ol>
+<li>Open <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/en/">XML to Excel</a>. Choose all files at once, or press <strong>Choose a folder</strong>. Each new selection replaces the previous one.</li>
+<li>Look at <strong>To review</strong>. It lists totals that do not add up, tax IDs with a wrong check digit, repeated numbers, replaced invoices and files that could not be read.</li>
+<li>Press <strong>Download Excel file</strong>. It has five sheets: <em>Invoices</em>, <em>Line items</em>, <em>By tax rate</em>, <em>To review</em> and <em>By seller</em>. Most column headings also show the Vietnamese name in brackets, so you can match them with local accounting software.</li>
+</ol>
+<p>Total rows sit one empty row below the data, so filters and PivotTables do not count them twice. The totals include <strong>every</strong> imported invoice, even those marked for review. Do not file them as they are.</p>
+
+<h2 id="reconcile">3. Reconcile invoices with your ledger</h2>
+<ol>
+<li>Open <a href="https://quanghuy2622005-dotcom.github.io/hoa-don-xml-excel/en/reconcile.html">Reconcile with ledger</a>. Choose <strong>Purchases</strong> or <strong>Sales</strong>.</li>
+<li>On the left, choose the XML or ZIP files. On the right, choose your ledger as <code>.xlsx</code> or <code>.csv</code>. Headings can be in English or Vietnamese.</li>
+<li>Check the suggested columns. You need the invoice number, the tax ID and at least one amount. The number must be the one printed on the invoice, not your own voucher number.</li>
+<li>Press <strong>Compare</strong> and work through the groups, starting with <em>Amounts differ</em>. Download the result in Excel if you need to share it.</li>
+</ol>
+<div class="scroll"><table>
+<thead><tr><th>Group</th><th>What it usually means</th></tr></thead>
+<tbody>
+<tr><td>Amounts differ</td><td>Same invoice, different amount. Look for a missing tax-rate line or a typing error.</td></tr>
+<tr><td>Only in invoices</td><td>Perhaps not booked yet, booked under a wrong number, or in another period.</td></tr>
+<tr><td>Only in ledger</td><td>Perhaps the XML file is missing, or the number in the ledger is wrong.</td></tr>
+<tr><td>Uncertain</td><td>Information is missing or there is more than one possible match. The tool does not guess.</td></tr>
+<tr><td>Not compared</td><td>Duplicates, cancelled or replaced invoices, delivery notes and foreign currency.</td></tr>
+</tbody></table></div>
+<p>Only VND amounts are compared. Dates typed as text, such as 03/12/2026, are read as <strong>day/month/year</strong>. If your export uses month/day/year, save the column as real Excel dates first.</p>
+
+<h2 id="glossary">Vietnamese terms and XML tags</h2>
+<div class="scroll"><table>
+<thead><tr><th>English</th><th>Vietnamese</th><th>XML tag</th></tr></thead>
+<tbody>
+<tr><td>E-invoice</td><td lang="vi">Hóa đơn điện tử (HĐĐT)</td><td><code>HDon</code></td></tr>
+<tr><td>Form number</td><td lang="vi">Ký hiệu mẫu số</td><td><code>KHMSHDon</code></td></tr>
+<tr><td>Series</td><td lang="vi">Ký hiệu hóa đơn</td><td><code>KHHDon</code></td></tr>
+<tr><td>Invoice number</td><td lang="vi">Số hóa đơn (Số HĐ)</td><td><code>SHDon</code></td></tr>
+<tr><td>Invoice date</td><td lang="vi">Ngày lập</td><td><code>NLap</code></td></tr>
+<tr><td>Seller, buyer</td><td lang="vi">Người bán, người mua</td><td><code>NBan</code>, <code>NMua</code></td></tr>
+<tr><td>Tax ID</td><td lang="vi">Mã số thuế (MST)</td><td><code>MST</code></td></tr>
+<tr><td>Pre-tax amount</td><td lang="vi">Tiền chưa thuế</td><td><code>TgTCThue</code></td></tr>
+<tr><td>Tax amount</td><td lang="vi">Tiền thuế</td><td><code>TgTThue</code></td></tr>
+<tr><td>Total payable</td><td lang="vi">Tổng tiền thanh toán</td><td><code>TgTTTBSo</code></td></tr>
+<tr><td>Tax rate</td><td lang="vi">Thuế suất</td><td><code>TSuat</code></td></tr>
+<tr><td>Tax authority code</td><td lang="vi">Mã của cơ quan thuế (Mã CQT)</td><td><code>MCCQT</code></td></tr>
+<tr><td>Digital signatures</td><td lang="vi">Chữ ký số</td><td><code>DSCKS</code></td></tr>
+</tbody></table></div>
+<p>Codes you may see in the data:</p>
+<ul>
+<li>Form number <code>1</code> is a VAT invoice, <code>2</code> a sales invoice, and <code>6</code> a warehouse delivery note.</li>
+<li>A series such as <code>C26TAA</code> starts with <code>C</code> if the invoice has a tax authority code, or <code>K</code> if it does not. The next two digits are the year.</li>
+<li>Tax rate <code>KCT</code> means not subject to VAT. <code>KKKNT</code> means VAT is not declared or paid.</li>
+</ul>
+
+<h2>Limits</h2>
+<ul>
+<li>The tools do not check whether an invoice is valid, cancelled or replaced in the tax authority's system. Look it up at <a href="https://hoadondientu.gdt.gov.vn/">hoadondientu.gdt.gov.vn</a> before filing.</li>
+<li>They read XML files with the <code>DLHDon</code> tag. Older formats, PDF files, scans and password-protected ZIP files are not supported.</li>
+<li>They need Chrome or Edge 103, Firefox 113, or Safari 16.4 or later.</li>
+</ul>
+<p>Found a problem? Describe it on the <a href="https://github.com/quanghuy2622005-dotcom/hoa-don-xml-excel">project page</a>. Please do not attach real invoices.</p>
+</main>
+</body>
+</html>
