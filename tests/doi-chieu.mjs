@@ -406,6 +406,132 @@ await test('KC3 chỉ so chưa thuế và thuế: nhắc khi tổng trên hóa �
     assert.equal(/Tổng thanh toán chưa được so.*số 5/.test(await page.locator('#caution').textContent()), warn, String(sum));
   }
 });
+// Mười hai mục sau lần kiểm chéo sổ thật dạng Excel.
+const NGAN = 'Số hóa đơn;MST;Tổng tiền', T1 = { net: null, tax: null, total: 100 };
+const bang = (head, ...l) => so(l, head, 'hd.csv');
+const ghiChu = async (g) => (await rows(g)).map((r) => r['Ghi chú']).join(' / ');
+await test('KS01 dòng tổng có đủ số và MST: tách theo nhãn nguyên ô hoặc công thức cộng', async () => {
+  const h = NGAN + ';Diễn giải', d = `1;${A};100;Bút`;
+  for (const v of ['Tổng cộng', 'TỔNG CỘNG:', 'Cộng', 'Cộng tháng 12', 'Cộng phát sinh', 'Tổng tiền thanh toán']) assert.deepEqual(await run(X(T1), so([d, `1;${A};100;${v}`], h)), { none: 1, ok: 1 }, v);
+  for (const v of ['Tổng công ty Giả', 'Cộng Hòa', 'Công ty Cộng Hòa', 'Công', 'Tổng hợp vật tư', 'Cộng tác viên']) assert.deepEqual(await run(X({ ...T1, total: 200 }), so([d, `1;${A};100;${v}`], h)), { ok: 1 }, v);
+  const f = (s, v, at = '') => `<c${at}><f${s.startsWith('t=') ? ' ' + s.replace('|', '>') : '>' + s}</f><v>${v}</v></c>`, head = chu('Số hóa đơn', 'MST', 'Chưa thuế', 'Tổng tiền');
+  const two = head + chu(1, A, 40, 40) + chu(1, A, 60, 60), one = X({ ...T1, net: 100 });
+  for (const s of ['SUBTOTAL(9,D2:D3)', 'SUM(D2:D3)', 'SUM(D2,D3)', 'SUBTOTAL(109,$D$2:$D$3)', 'SUBTOTAL(109,Bang1[Tổng tiền])']) assert.deepEqual(await run(one, sach(two + chu(1, A, 100, f(s, 100)))), { none: 1, ok: 1 }, s);
+  // Kéo công thức sang phải: ô sau chỉ ghi số hiệu công thức dùng chung.
+  const drag = two + chu(1, A, f('t="shared" ref="C4:D4" si="0"|SUM(C2:C3)', 100), f('t="shared" si="0"|', 100));
+  assert.deepEqual(await run(one, sach(drag), { set: { net: '' } }), { none: 1, ok: 1 });
+  // Cộng ngang, cộng trang khác hoặc cộng các dòng không có số hóa đơn thì vẫn là dòng hóa đơn.
+  assert.deepEqual(await run(X({}), sach(chu('Số hóa đơn', 'MST', 'Chưa thuế', 'Tiền thuế', 'Tổng tiền') + chu(1, A, 1000000, 100000, f('SUM(C2:D2)', 1100000)))), { ok: 1 });
+  assert.deepEqual(await run(one, sach(two.replace(chu(1, A, 60, 60), '') + chu(1, A, 60, f('SUM(Khac!D2:D3)', 60)))), { ok: 1 });
+  assert.deepEqual(await run(one, sach(head + chu(null, null, 40, 40) + chu(null, null, 60, 60) + chu(1, A, 100, f('SUM(D2:D3)', 100)))), { none: 2, ok: 1 });
+  // Chỉ dòng tổng có số hóa đơn: không được nói là chưa vào sổ.
+  assert.deepEqual(await run(X(T1), so([`1;${A};100;Tổng cộng`], h)), { unsure: 1, none: 1 });
+  assert.match(await ghiChu('unsure'), /không đem so: Dòng tổng/);
+});
+await test('KS02 ký hiệu tiền tệ lạ là ngoại tệ, các cách ghi đồng Việt Nam thì không', async () => {
+  const h = NGAN + ';Tiền tệ', d = (v) => `1;${A};100;${v}`;
+  for (const v of ['$', '€', 'US$', '£', '¥', '元', 'đ$', 'USD']) assert.deepEqual(await run(X(T1), so([d(v)], h)), { unsure: 1, skip: 1 }, v);
+  for (const v of ['₫', 'đ', 'Đ', 'đồng', 'Đồng', 'VNĐ', 'VND', 'vnđ (₫)', 'Việt Nam đồng']) assert.deepEqual(await run(X(T1), so([d(v)], h)), { ok: 1 }, v);
+  assert.deepEqual(await run(X(T1), so([d('')], h)), { unsure: 1 }); assert.deepEqual(await run(X(T1), so([d('-')], h)), { unsure: 1 });
+  assert.deepEqual(await run(X({ ...T1, cur: '$' }), so([d('VND')], h)), { unsure: 1, skip: 1 });
+  assert.deepEqual(await run(X(T1), so([`1;${A};40;VND`, `1;${A};60;$`], h)), { diff: 1, skip: 1 });
+});
+await test('KS03 khác mẫu số không báo Khớp, kể cả thiếu ký hiệu và bán ra', async () => {
+  const mau = NGAN + ';Mẫu số', ca = NGAN + ';Ký hiệu;Mẫu số';
+  assert.deepEqual(await run(X(T1), so([`1;${A};100;2`], mau)), { unsure: 1 });
+  assert.match(await ghiChu('unsure'), /Mẫu số hóa đơn không giống nhau: 1, 2/);
+  assert.deepEqual(await run(X(T1), so([`1;${A};100;1`], mau)), { ok: 1 });
+  assert.deepEqual(await run(X(T1), so([`1;${A};100;`], mau)), { ok: 1 });
+  assert.deepEqual(await run(X(T1), so([`1;${A};40;2C26TAA`, `1;${A};60;C26TAA`], NGAN + ';Ký hiệu')), { unsure: 1 });
+  assert.deepEqual(await run(X(T1), so([`1;${A};100;1C26TAA;2`], ca)), { unsure: 1 });
+  assert.match(await ghiChu('unsure'), /ký hiệu ghi mẫu số 1 nhưng cột mẫu số ghi 2/);
+  assert.deepEqual(await run(X(T1), so([`1;${A};100;1C26TAA;1`], ca)), { ok: 1 });
+  const h = 'Số hóa đơn;Ký hiệu;Tổng tiền', buyer = { mode: 'buyer' };
+  assert.deepEqual(await run([bang(h, '1;1C26TAA;100')], so(['1;2C26TAA;100'], h), buyer), { unsure: 1 });
+  assert.deepEqual(await run([bang(h, '1;1C26TAA;100')], so(['1;C26TAA;100'], h), buyer), { ok: 1 });
+});
+await test('KS04 đọc cả Loại hóa đơn và Trạng thái, giữ hóa đơn thay thế', async () => {
+  const h = NGAN + ';Loại hóa đơn;Trạng thái hóa đơn', s = so([`1;${A};100`], NGAN);
+  for (const [k, v] of [['Hóa đơn bán hàng', 'Đã hủy'], ['Phiếu xuất kho kiêm vận chuyển nội bộ', ''], ['', 'Đã được thay thế'], ['', 'Đã bị thay thế'], ['', 'Hủy'], ['', 'Hóa đơn đã bị xóa bỏ'], ['Hóa đơn hủy', 'Đã gửi']]) {
+    assert.deepEqual(await run([bang(h, `1;${A};100;${k};${v}`)], s), { unsure: 1, skip: 1 }, k + '/' + v);
+  }
+  for (const [k, v] of [['Hóa đơn GTGT', 'Hóa đơn mới'], ['Hóa đơn thay thế', 'Đã cấp mã'], ['', 'Hóa đơn thay thế cho hóa đơn đã bị hủy số 7'], ['', 'Chưa bị hủy bỏ'], ['', 'Không bị thay thế'], ['Hóa đơn bán hàng kiêm phiếu xuất kho', ''], ['Hóa đơn điều chỉnh', '']]) {
+    assert.deepEqual(await run([bang(h, `1;${A};100;${k};${v}`)], s), { ok: 1 }, k + '/' + v);
+  }
+});
+await test('KS05 ô tiền gộp qua nhiều hóa đơn: cả vùng vào Không chắc', async () => {
+  const head = chu('Số hóa đơn', 'MST', 'Tổng tiền'), merge = '<mergeCells><mergeCell ref="C2:C3"/></mergeCells>';
+  assert.deepEqual(await run(X(T1, { ...T1, no: 2, total: 50 }), sach(head + chu(1, A, 100) + chu(2, A, null), { merge })), { unsure: 2 });
+  for (const r of await rows('unsure')) assert.match(r['Ghi chú'], /gộp chung các dòng 2 đến 3 của nhiều hóa đơn/);
+  assert.deepEqual(await run(X(T1), sach(head + chu(1, A, 100) + chu('0001', A, null), { merge })), { ok: 1 });
+  // Dòng trong vùng gộp mà bên hóa đơn không có số đó cũng không được xếp như bình thường.
+  assert.deepEqual(await run(X(T1), sach(head + chu(1, A, 100) + chu(9, A, null), { merge })), { unsure: 2 });
+});
+await test('KS06 sổ có hai năm cho cùng số và MST mà không có ký hiệu', async () => {
+  const hd = [bang(NGAN, `1;${A};100`)];
+  assert.deepEqual(await run(hd, so([`1;${A};1/1/2025;40`, `1;${A};1/1/2026;60`], NGAY)), { unsure: 1 });
+  assert.match(await ghiChu('unsure'), /ở các năm 2025, 2026/);
+  assert.deepEqual(await run(hd, so([`1;${A};1/1/2026;40`, `1;${A};5/3/2026;60`], NGAY)), { ok: 1 });
+  assert.deepEqual(await run(hd, so([`1;${A};1/1/2025;40;C25TAA`, `1;${A};1/1/2026;60;C25TAA`], NGAY + ';Ký hiệu')), { ok: 1 });
+});
+await test('KS07 MST giữ chỗ coi như thiếu, vẫn hiện chữ gốc', async () => {
+  for (const v of ['N/A', '-', 'không có', '0000000000', '0', '0000000000-000']) {
+    const l = `1;${v};100`;
+    assert.deepEqual(await run([bang(NGAN, l)], so([l], NGAN)), { unsure: 1 }, v);
+    const [r] = await rows('unsure'); assert.equal(r['MST người bán'], v); assert.match(r['Ghi chú'], /thiếu MST để ghép chắc/);
+  }
+  const h = NGAN + ';Ký hiệu', l = '1;N/A;100;C26TAA';
+  assert.deepEqual(await run([bang(h, l)], so([l], h), { mode: 'buyer' }), { ok: 1 });
+});
+await test('KS08 số 0 đối diện ô trống: vẫn Khớp, có ghi chú; khác 0 thì vẫn Không chắc', async () => {
+  const h = NGAN + ';Tiền thuế', a = `1;${A};100;0`, b = `1;${A};100;`;
+  assert.deepEqual(await run([bang(h, a)], so([b], h)), { ok: 1 });
+  assert.match(await ghiChu('ok'), /Sổ để trống tiền thuế, hóa đơn ghi 0/);
+  assert.deepEqual(await run([bang(h, b)], so([a], h)), { ok: 1 });
+  assert.match(await ghiChu('ok'), /Hóa đơn để trống tiền thuế, sổ ghi 0/);
+  assert.deepEqual(await run([bang(h, `1;${A};100;5`)], so([b], h)), { unsure: 1 });
+});
+await test('KS09 nhiễu công thức tới 0,000001 coi là bằng, chênh 0,01 không mất', async () => {
+  const head = chu('Số hóa đơn', 'MST', 'Tổng tiền'), f = (v) => sach(head + chu(1, A, `<c><f>K1</f><v>${v}</v></c>`));
+  const one = X({ ...T1, total: 1 });
+  for (const v of ['1.0000000000582077', '0.99999999994', '1.000001']) assert.deepEqual(await run(one, f(v)), { ok: 1 }, v);
+  for (const [v, d] of [['1.01', '-0,01'], ['0.99', '0,01'], ['1.00001', '-0,00001']]) {
+    assert.deepEqual(await run(one, f(v)), { diff: 1 }, v);
+    assert.match((await rows('diff'))[0]['Tổng thanh toán'], new RegExp('Lệch ' + d + '$'));
+  }
+  // Ba phần bằng nhau của 100 được chia bằng công thức.
+  assert.deepEqual(await run(X(T1), sach(head + chu(1, A, 16.6666666666667).repeat(6))), { ok: 1 });
+  assert.deepEqual(await run(X({ ...T1, total: 123456789012 }), f('123456789012.01')), { diff: 1 });
+});
+await test('KS10 tiêu đề hai tầng: lấy hàng con, đã trả không phải tổng phải trả', async () => {
+  const book = (a, b, gop = '<mergeCell ref="A1:A2"/><mergeCell ref="B1:B2"/>') => sach(chu('Số hóa đơn', 'MST', 'Tổng tiền', null) + chu(null, null, a, b) + chu(1, A, 80, 100), { merge: `<mergeCells>${gop}<mergeCell ref="C1:D1"/></mergeCells>` });
+  const chosen = () => page.locator('#b [data-key=total]').evaluate((e) => e.selectedOptions[0].textContent);
+  for (const [a, b, want] of [['Đã trả', 'Phải trả', /^D/], ['Đã thanh toán', 'Tổng cộng', /^D/], ['Phải trả', 'Còn lại', /^C/], ['Đợt 1', 'Đợt 2', /^Không chọn/], ['Phải trả', 'Phải thanh toán', /^Không chọn/]]) {
+    await load(X(T1), book(a, b), { press: false });
+    assert.equal(await page.locator('#b [data-key=header]').inputValue(), '2', a); assert.match(await chosen(), want, a + '/' + b);
+  }
+  assert.deepEqual(await run(X(T1), book('Đã trả', 'Phải trả')), { ok: 1 });
+  // Không gộp dọc, hoặc CSV không có ô gộp: dòng tiêu đề vẫn là hàng trên nhưng cột tiền lấy theo hàng con.
+  assert.deepEqual(await run(X(T1), book('Đã trả', 'Phải trả', '')), { none: 1, ok: 1 });
+  assert.deepEqual(await run(X(T1), so([';;Đã trả;Phải trả', `1;${A};80;100`], 'Số hóa đơn;MST;Tổng tiền;')), { none: 1, ok: 1 });
+});
+await test('KS11 bán ra thiếu MST: số và ký hiệu phải là duy nhất trên toàn bộ hai bên', async () => {
+  const h = 'Số hóa đơn;Ký hiệu;Tổng tiền;MST người mua', a = '1;1C26TAA;100;', b = a + A, mode = { mode: 'buyer' };
+  assert.deepEqual(await run([bang(h, a, b)], so([b, a], h), mode), { unsure: 1, ok: 1 });
+  assert.deepEqual(await run([bang(h, a, b)], so([a, b], h), mode), { unsure: 1, ok: 1 });
+  assert.deepEqual(await run([bang(h, a)], so([a, a], h), mode), { diff: 1 });
+  assert.deepEqual(await run([bang(h, a, b.replace('TAA', 'TBB'))], so([b.replace('TAA', 'TBB'), a], h), mode), { ok: 2 });
+});
+await test('KS12 4.000 dòng mỗi bên cùng MST, cùng tiền, khác số: dưới 0,3 giây, gợi ý như cũ', async () => {
+  const N = 4000, list = (from) => Array.from({ length: N }, (_, k) => `${from + k};${A};500`);
+  await load([bang(NGAN, ...list(1))], so(list(N + 1), NGAN), { press: false });
+  const times = [];
+  for (let k = 0; k < 3; k++) times.push(await page.evaluate(() => { const t = performance.now(); document.getElementById('compare').click(); return performance.now() - t; }));
+  assert.deepEqual(await groups(), { left: N, right: N });
+  assert.equal((await rows('left'))[0]['Ghi chú'], 'Gần giống dòng sổ 2, 3, 4, 5, 6…: cùng MST, cùng tiền, khác số hóa đơn');
+  assert.equal((await rows('right'))[0]['Ghi chú'], 'Gần giống hóa đơn 2, 3, 4, 5, 6… (số 1): cùng MST, cùng tiền, khác số hóa đơn');
+  assert.ok(Math.min(...times) < 300, times.map(Math.round).join(', ') + ' ms');
+});
 await test('không gửi yêu cầu mạng, không lỗi trang, CSP giống trang chính', async () => {
   assert.deepEqual(requests, []); assert.deepEqual(problems, []);
   const csp = /Content-Security-Policy" content="([^"]+)"/;

@@ -13,6 +13,27 @@
     .map((t) => t.textContent).join('').replace(/_x([0-9a-f]{4})_/gi, (_, code) => String.fromCharCode(parseInt(code, 16)));
   const protectedFile = 'Tệp có thể có mật khẩu hoặc dùng định dạng .xls cũ. Mở trong Excel, nhập mật khẩu nếu có, rồi Lưu dưới dạng .xlsx không đặt mật khẩu hoặc CSV UTF-8.';
   const badCell = (err, v = '') => ({ err, v });
+  // Vùng dòng mà công thức SUM hoặc SUBTOTAL cộng trong chính cột của ô: [[từ, đến], …]. Công thức khác trả về null.
+  // move: ô chỉ ghi "dùng chung công thức với ô gốc" thì dời địa chỉ theo khoảng cách tới ô gốc [dòng, cột].
+  function covers(formula, row, col, move = [0, 0]) {
+    const m = /^\s*\+?(?:SUM\(|SUBTOTAL\(\s*(?:10)?9\s*,)([^()]*)\)\s*$/i.exec(formula);
+    if (!m) return null;
+    // Dòng tổng của bảng Excel (Ctrl+T) ghi tên cột thay cho địa chỉ.
+    if (/^[^!,]*\[[^!,]*\]\s*$/.test(m[1]) && /SUBTOTAL/i.test(formula)) return [[1, row - 1]];
+    const out = [];
+    for (const part of m[1].split(',')) {
+      const r = /^\s*(\$?)([A-Z]{1,3})(\$?)(\d+)(?::(\$?)([A-Z]{1,3})(\$?)(\d+))?\s*$/i.exec(part);
+      if (!r) return null;
+      const spot = (at) => {
+        const [n, k] = coord((r[at + 1] + r[at + 3]).toUpperCase());
+        return [n + (r[at + 2] ? 0 : move[0]), k + (r[at] ? 0 : move[1])];
+      };
+      const [a, l] = spot(1), [b, h] = r[8] ? spot(5) : [a, l];
+      if (col < l || col > h || (a <= row && row <= b)) return null;
+      out.push([a, b]);
+    }
+    return out;
+  }
   function coord(ref) {
     const m = /^([A-Z]{1,3})(\d+)$/.exec(ref);
     if (!m) fail('Địa chỉ ô không hợp lệ.');
@@ -42,7 +63,14 @@
     const data = first(doc, 'sheetData');
     if (!data) fail('Không có bảng dữ liệu trên trang này.');
     const list = [], byRow = new Map();
+    const common = new Map();
     let rowNo = 0, formulas = 0, missing = 0, errors = 0;
+    function sumRows(f, row, col) {
+      const id = attr(f, 't') === 'shared' ? attr(f, 'si') : '';
+      if (id && f.textContent) common.set(id, [f.textContent, row, col]);
+      const [text, a, b] = (id && common.get(id)) || [f.textContent, row, col];
+      return /SUM|SUBTOTAL/i.test(text) ? covers(text, row, col, [row - a, col - b]) : null;
+    }
     function read(c) {
       if (!c.firstElementChild) return null;
       const t = attr(c, 't'), box = child(c, 'v'), v = box?.textContent ?? '';
@@ -78,7 +106,8 @@
         const [row, index] = ref ? coord(ref) : [n, k + 1];
         if (row !== n || index <= k) fail('Địa chỉ ô không khớp ở dòng ' + n);
         k = index;
-        const value = read(c);
+        const value = read(c), f = value && child(c, 'f'), sums = f && sumRows(f, row, index);
+        if (sums) value.sums = sums;
         if (!value || (!value.err && value.v === '')) continue;
         if (value.err) errors++;
         cells[k] = value;
@@ -96,6 +125,8 @@
       const top = byRow.get(a)?.[l];
       if (!top) continue;
       top.merged = true;
+      if (h > l) top.span = true;
+      if (b > a) top.area = a + ':' + b;
       for (let n = a; n <= b; n++) {
         const cells = byRow.get(n);
         if (!cells) continue;
