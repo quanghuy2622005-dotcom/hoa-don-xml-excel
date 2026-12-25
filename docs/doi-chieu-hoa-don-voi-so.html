@@ -23,7 +23,7 @@ td:first-child,td:nth-child(2){white-space:nowrap}
 <body>
 <main>
 <h1>Đối chiếu hóa đơn với sổ kế toán bằng Excel</h1>
-<p>Cuối kỳ cần biết ba điều: hóa đơn nào <strong>chưa vào sổ</strong>, dòng sổ nào <strong>không có hóa đơn</strong> và hóa đơn nào <strong>lệch tiền</strong>. Ghép theo cả <strong>số hóa đơn</strong> và <strong>MST người bán</strong>, vì hai nhà cung cấp có thể cùng có hóa đơn số 42.</p>
+<p>Cuối kỳ cần biết ba điều: hóa đơn nào <strong>chưa vào sổ</strong>, dòng sổ nào <strong>không có hóa đơn</strong> và hóa đơn nào <strong>lệch tiền</strong>. Ghép theo cả <strong>số hóa đơn</strong> và <strong>MST người bán</strong>, vì hai nhà cung cấp có thể cùng có hóa đơn số 42. Các bước dưới đây viết cho hóa đơn mua vào. Với hóa đơn <strong>bán ra</strong>, dùng <strong>MST người mua</strong> ở cả hai trang.</p>
 
 <h2>Cách 1: SUMIFS và COUNTIFS</h2>
 <p><a href="mau/thuc-hanh-doi-chieu.xlsx">Tải file thực hành</a> (dữ liệu giả, đã có sẵn công thức) hoặc tự dựng theo các bước sau.</p>
@@ -53,7 +53,9 @@ td:first-child,td:nth-child(2){white-space:nowrap}
 <h2>Những chỗ dễ ra kết quả sai</h2>
 <ul>
 <li><strong>Số 0 ở đầu.</strong> Hai hàm trên coi <code>00000101</code> và <code>101</code> là một, nên không cần sửa. VLOOKUP và XLOOKUP thì phân biệt chữ với số và sẽ báo không tìm thấy.</li>
-<li><strong>Dấu gạch và dấu cách trong MST.</strong> <code>0199999991-001</code> khác <code>0199999991001</code>. Làm sạch trước ở một cột phụ, ví dụ <code>=SUBSTITUTE(SUBSTITUTE(B2,"-","")," ","")</code>.</li>
+<li><strong>Dấu gạch và dấu cách trong MST.</strong> <code>0199999991-001</code> khác <code>0199999991001</code>. Ở cả hai trang, nhập vào H2 rồi kéo xuống <code>=SUBSTITUTE(SUBSTITUTE(B2,"-","")," ","")</code> (máy dùng dấu chấm phẩy: <code>=SUBSTITUTE(SUBSTITUTE(B2;"-";"");" ";"")</code>). Sau đó, trong các công thức ở trên, đổi <code>$B$2:$B$501</code> thành <code>$H$2:$H$501</code> và <code>B2</code> thành <code>H2</code>.</li>
+<li><strong>Tiền lưu dạng chữ.</strong> SUMIFS bỏ qua ô chữ nên báo lệch dù nhìn giống nhau. Thử <code>=ISNUMBER(C2)</code> ở cả hai trang; ô nào ra FALSE thì đổi sang số trước.</li>
+<li><strong>Số chứng từ nội bộ.</strong> Cột “Số chứng từ” trong sổ có khi là số phiếu, không phải số hóa đơn. Mở vài dòng kiểm tra trước khi dùng cột này để ghép.</li>
 <li><strong>Dòng sổ để trống MST.</strong> Công thức báo “Chỉ có trong sổ” dù số hóa đơn có thật, và báo hóa đơn đó “Chỉ có ở hóa đơn”. Điền MST trước khi kết luận.</li>
 <li><strong>Dòng tổng trong sổ.</strong> Bỏ các dòng cộng trang, cộng phát sinh khỏi vùng dữ liệu trước khi cộng để kiểm tra.</li>
 <li><strong>Cùng số, cùng người bán nhưng khác ký hiệu.</strong> Đây là hai hóa đơn khác nhau. Khi có cả hai, thêm cột ký hiệu vào điều kiện.</li>
@@ -62,7 +64,8 @@ td:first-child,td:nth-child(2){white-space:nowrap}
 </ul>
 
 <h2>Cách 2: để công cụ ghép và chia nhóm</h2>
-<p>Trang <a href="doi-chieu-so.html">Đối chiếu hóa đơn với sổ kế toán</a> nhận thẳng file XML, ZIP hoặc bảng Excel ở một bên và sổ <code>.xlsx</code>, <code>.csv</code> ở bên kia. Bạn chọn trang tính, dòng tiêu đề và cột. File không rời khỏi máy.</p>
+<p>Trang <a href="doi-chieu-so.html">Đối chiếu hóa đơn với sổ kế toán</a> nhận thẳng file XML, ZIP hoặc bảng Excel ở một bên và sổ <code>.xlsx</code>, <code>.csv</code> ở bên kia. Chọn Mua vào hoặc Bán ra, kiểm tra trang tính và các cột, rồi bấm Đối chiếu. File không rời khỏi máy.</p>
+<p>Muốn thử bằng file thực hành ở trên: chọn file đó ở cả hai bên, để trang <strong>HoaDon</strong> bên hóa đơn và trang <strong>So</strong> bên sổ.</p>
 <p><a class="go" href="doi-chieu-so.html">Mở trang đối chiếu</a></p>
 <p><img src="doi-chieu.png" alt="Kết quả đối chiếu với dữ liệu giả, có nhóm lệch tiền, chỉ có một bên và không chắc" width="1144" height="389"></p>
 <ul>

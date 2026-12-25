@@ -166,7 +166,7 @@ await test('DC16 chặn chọn thiếu cột, trùng cột, đổi cột thì x�
 });
 await test('DC17 không có cột MST: nói rõ và không coi là khớp', async () => {
   assert.deepEqual(await run(X({}, { no: 2, sell: C }), so(['1;1.100.000', '3;5'], 'Số hóa đơn;Tổng tiền')), { left: 1, right: 1, unsure: 1 });
-  assert.match(await page.locator('#status').innerText(), /không có cột MST/);
+  assert.match(await page.locator('#caution').innerText(), /không có cột MST/);
 });
 await test('DC18 chữ trong sổ không thành mã HTML, .xls cũ được báo', async () => {
   await run(X({}), so([good.replace('1;', '<img src=x onerror=alert(1)>8;')]));
@@ -382,6 +382,30 @@ if (big && existsSync(join(big, 'mong-doi.json'))) {
     console.log('  ' + name + ': ' + s.toFixed(1) + ' giây ' + JSON.stringify(g));
   });
 }
+await test('KC1 cùng tệp ở hai bên: tự chọn trang khác, cùng trang thì không cho so', async () => {
+  const book = join(root, 'docs', 'mau', 'thuc-hanh-doi-chieu.xlsx');
+  assert.deepEqual(await run([book], [book]), { diff: 1, left: 2, right: 1, unsure: 1, ok: 1 });
+  assert.equal(await page.locator('#b [data-key=sheet] option:checked').innerText(), 'So');
+  await load([book], [book], { set: { sheet: 'HoaDon' }, press: false });
+  await page.waitForFunction(() => document.querySelector('#b [data-key=total]')?.selectedOptions[0].textContent.includes('·'));
+  await page.click('#compare');
+  assert.match(await page.locator('#status').innerText(), /cùng một trang tính.*HoaDon/);
+  assert.ok(await page.locator('#results').isHidden());
+});
+await test('KC2 cột số chứng từ: luôn nhắc có thể là phiếu nội bộ, cột số hóa đơn thì không', async () => {
+  const hd = so([`101;${A};1740000;139200;1879200`], 'Số hóa đơn;MST người bán;Chưa thuế;Tiền thuế;Tổng thanh toán', 'hd.csv');
+  for (const [head, warn] of [['Số chứng từ', true], ['Số CT', true], ['Số hóa đơn, chứng từ', false], ['Số HĐ', false]]) {
+    await run([hd], [so([`101;${A};139200`], head + ';MST người bán;Tiền thuế')]);
+    assert.equal(/số phiếu nội bộ/.test(await page.locator('#caution').textContent()), warn, head);
+  }
+});
+await test('KC3 chỉ so chưa thuế và thuế: nhắc khi tổng trên hóa đơn có khoản khác', async () => {
+  const head = 'Số hóa đơn;MST người bán;Chưa thuế;Tiền thuế;Tổng thanh toán';
+  for (const [sum, warn] of [[1100000, false], [1150000, true]]) {
+    await run([so([`5;${A};1000000;100000;${sum}`], head, 'hd.csv')], [so([`5;${A};1000000;100000`], 'Số hóa đơn;MST người bán;Chưa thuế;Tiền thuế')]);
+    assert.equal(/Tổng thanh toán chưa được so.*số 5/.test(await page.locator('#caution').textContent()), warn, String(sum));
+  }
+});
 await test('không gửi yêu cầu mạng, không lỗi trang, CSP giống trang chính', async () => {
   assert.deepEqual(requests, []); assert.deepEqual(problems, []);
   const csp = /Content-Security-Policy" content="([^"]+)"/;

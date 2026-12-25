@@ -1264,17 +1264,19 @@ section{padding:14px}
     } catch (e) { if (ticket === s.revision) message(s, e.message, true); }
   }
   // Sổ thường có trang bìa: chọn trang đang hiện có dòng tiêu đề giống bảng hóa đơn nhất.
-  async function bestSheet(sheets) {
-    let at = Math.max(0, sheets.findIndex((t) => !t.hidden)), top = -1;
+  // avoid: trang mà bên kia đang dùng trong cùng một tệp. Chỉ tránh khi còn trang khác có cột số hóa đơn.
+  async function bestSheet(sheets, avoid) {
+    let at = Math.max(0, sheets.findIndex((t) => !t.hidden)), top = -1, other = null, high = 3;
     if (sheets.length === 1) return at;
     for (const [n, t] of sheets.slice(0, 15).entries()) {
       if (t.hidden) continue;
       try {
         const { best } = bestHeader((await t.load()).list);
         if (best > top) { top = best; at = n; }
+        if (n !== avoid && best > high) { high = best; other = n; }
       } catch { /* trang lỗi sẽ báo khi người dùng chọn */ }
     }
-    return at;
+    return at === avoid && other !== null ? other : at;
   }
   async function openSide(s, files = Array.from(s.input.files)) {
     const ticket = ++s.revision;
@@ -1307,9 +1309,10 @@ section{padding:14px}
       }
       if (files.length !== 1) fail('Chọn nhiều XML, ZIP hoặc chỉ một bảng Excel, CSV.');
       const sheets = await window.DocSo(files[0]);
-      const chosen = await bestSheet(sheets);
+      const id = [files[0].name, files[0].size, files[0].lastModified].join('|'), twin = s === left ? right : left;
+      const chosen = await bestSheet(sheets, !twin.xml && twin.fields && twin.id === id ? +twin.sheet.value : -1);
       if (ticket !== s.revision) return;
-      s.sheets = sheets; s.file = files[0].name;
+      s.sheets = sheets; s.file = files[0].name; s.id = id;
       const top = element('div', null, 'fields');
       s.sheet = field(top, 'sheet', 'Trang tính', sheets.map((t, n) => [n, t.name + (t.hidden ? ' (ẩn)' : '')]),
         chosen);
@@ -1355,7 +1358,7 @@ section{padding:14px}
     ['none', 'Không có số hóa đơn'], ['skip', 'Không đem so'], ['ok', 'Khớp']];
   const groupName = Object.fromEntries(ORDER);
   const HINT = {
-    diff: 'Tiền hai bên khác nhau. Chênh lệch bằng số hóa đơn trừ số trong sổ.',
+    diff: 'Tiền hai bên khác nhau. Lệch bằng tiền trên hóa đơn trừ tiền trong sổ; số dương nghĩa là sổ đang ghi ít hơn.',
     left: 'Không thấy số và MST này trong sổ. Có thể chưa hạch toán, ghi sai số hoặc thuộc kỳ khác.',
     right: 'Không thấy số và MST này ở bên hóa đơn. Có thể thiếu file hóa đơn hoặc sổ ghi sai số.',
     unsure: 'Thiếu thông tin hoặc có nhiều khả năng ghép. Cần người xem lại.',
@@ -1671,11 +1674,21 @@ section{padding:14px}
   function cautions(L, R, fields) {
     const out = [], buyer = $('mode').value === 'buyer';
     const skipped = fields.includes('net') && fields.includes('tax') ? [] : moneyKeys.filter((k) => !fields.includes(k));
+    const has = (s, k) => s.xml || s.fields[k].value !== '';
     const say = (list) => list.map((k) => k === 'net' ? 'tiền chưa thuế' : names[k].toLowerCase()).join(', ');
     if (skipped.length) out.push('Mới so ' + say(fields) + '. Còn ' + say(skipped) + ' chưa được so'
       + ' vì có bên không có hoặc chưa chọn cột. Hóa đơn nằm trong nhóm Khớp vẫn có thể lệch ở phần chưa so.');
+    if (fields.length === 2 && !fields.includes('total')) {
+      const extra = L.filter((r) => !r.skip && r.no && [r.net, r.tax, r.total].every((v) => typeof v === 'number') && H.sum([r.net, r.tax]) !== r.total);
+      if (extra.length) out.push('Tổng thanh toán chưa được so. Có ' + extra.length + ' hóa đơn mà tổng khác chưa thuế cộng thuế, ví dụ số ' + extra[0].no + ', nên nằm trong nhóm Khớp vẫn có thể lệch tổng.');
+    }
+    if (!has(left, 'mst') || !has(right, 'mst')) out.push('Một bên không có cột MST nên các dòng cùng số hóa đơn được xếp vào Không chắc, không báo Khớp.');
     const numbered = R.filter((r) => r.no && !r.none), odd = numbered.filter((r) => !/^\d+$/.test(number(r.no)));
     if (odd.length > 2 && odd.length > numbered.length / 2) out.push('Cột số hóa đơn bên sổ có vẻ là số chứng từ nội bộ (ví dụ ' + odd[0].no.slice(0, 20) + '), nên không ghép được. Hãy chọn cột ghi số hóa đơn, hoặc xuất lại sổ có cột này. Đừng coi các mục Chỉ có ở hóa đơn là chưa vào sổ.');
+    else {
+      const from = right.fields.no.selectedOptions[0].textContent.replace(/^[A-Z]+ · /, ''), s = fold(from);
+      if (/(^| )(ct|chung tu)( |$)/.test(s) && !/hoa don|(^| )hd( |$)/.test(s)) out.push('Số hóa đơn bên sổ đang lấy từ cột “' + from + '”. Nếu cột này là số phiếu nội bộ thì mọi kết quả, kể cả Khớp, đều không dùng được. Hãy mở vài dòng xem có đúng số trên hóa đơn không, hoặc xuất lại sổ có cột số hóa đơn.');
+    }
     if (left.xml) {
       const own = new Map(), add = (m) => m && own.set(m, (own.get(m) || 0) + 1);
       for (const i of left.xml) { add(taxKey(i.sellerTax)); if (taxKey(i.buyerTax) !== taxKey(i.sellerTax)) add(taxKey(i.buyerTax)); }
@@ -1697,6 +1710,9 @@ section{padding:14px}
         if (s.fields.no.value === '') fail('Chọn cột Số hóa đơn ở bên ' + name + '.');
         const used = Object.values(s.fields).map((f) => f.value).filter((v) => v !== '');
         if (new Set(used).size !== used.length) fail('Bên ' + name + ' có một cột đang được chọn cho hai mục.');
+      }
+      if (!left.xml && left.id === right.id && left.sheet.value === right.sheet.value && left.fields.no.value === right.fields.no.value) {
+        fail('Hai bên đang là cùng một trang tính (' + right.file + ', trang ' + right.sheetName + ') nên lúc nào cũng khớp. Hãy chọn trang khác hoặc tệp khác ở một bên.');
       }
       const has = (s, k) => s.xml || s.fields[k].value !== '';
       const fields = moneyKeys.filter((k) => has(left, k) && has(right, k));
@@ -1723,8 +1739,7 @@ section{padding:14px}
       $('caution').hidden = !result.cautions.length;
       $('results').hidden = $('save').hidden = false;
       draw();
-      $('status').textContent = 'Đã đối chiếu xong theo ' + fields.map((k) => names[k].toLowerCase()).join(', ') + '.'
-        + (has(right, 'mst') && has(left, 'mst') ? '' : ' Một bên không có cột MST nên các dòng cùng số được xếp vào Không chắc.');
+      $('status').textContent = 'Đã đối chiếu xong theo ' + fields.map((k) => names[k].toLowerCase()).join(', ') + '.';
     } catch (e) {
       result = null;
       $('status').className = 'bad'; $('status').textContent = e.message;
@@ -1741,7 +1756,9 @@ section{padding:14px}
     const S = H.S, cell = (v, s) => ({ v, s });
     const T = (v) => cell(v, S.text), M = (v) => cell(v, Number.isInteger(v) ? S.int : S.money), I = (v) => cell(v, S.int);
     const fs = result.fields, join = (list) => uniq(list).join('\n');
-    const main = result.items.map((it) => [T(groupName[it.group]), T(join([...it.L, ...it.R].map((r) => r.no))), T(join([...it.L, ...it.R].map((r) => r.mst))),
+    // Một số hóa đơn chỉ ghi một cách, ưu tiên cách ghi trên hóa đơn. Cách ghi trong sổ còn nguyên ở trang Dòng sổ.
+    const sameNo = (list) => list.filter((r, i) => list.findIndex((x) => number(x.no) === number(r.no)) === i).map((r) => r.no);
+    const main = result.items.map((it) => [T(groupName[it.group]), T(join(sameNo([...it.L, ...it.R]))), T(join([...it.L, ...it.R].map((r) => r.mst))),
       T(join([...it.L, ...it.R].map((r) => r.serial))), T(join(it.L.map((r) => r.date ? showDate(r.date) : r.rawDate))), T(join(it.R.map((r) => r.date ? showDate(r.date) : r.rawDate))),
       ...fs.flatMap((k) => it.amounts[k].map(M)), I(it.L.length), I(it.R.length), T(it.R.map((r) => r.n).join(', ')), T(files(it).join('\n')), T(it.notes.join(' | '))]);
     const where = new Map(result.items.flatMap((it) => it.R.map((r) => [r, it])));
@@ -1755,6 +1772,7 @@ section{padding:14px}
     const info = [['Hóa đơn', left.xml ? left.xml.length + ' bản XML' : left.file + ', trang ' + left.sheetName + ', tiêu đề ở dòng ' + left.header.value],
       ['Sổ', right.file + ', trang ' + right.sheetName + ', tiêu đề ở dòng ' + right.header.value], ['Cách ghép', 'Số hóa đơn + ' + result.mstName + ', thêm ký hiệu khi cả hai bên có'],
       ['Các cột tiền đã so', fs.map((k) => names[k]).join(', ')], ['Số bản hóa đơn', String(result.L.length)], ['Số dòng sổ', String(result.R.length)],
+      ['Cộng tiền', 'Xem trang Tổng hợp. Trang Dòng sổ giữ cả các dòng cộng của tệp gốc, nên cộng cả cột sẽ bị tính hai lần.'],
       ['Giới hạn', 'Chỉ hỗ trợ rà soát, không thay cho đối chiếu của kế toán. Không xác thực chữ ký số hoặc trạng thái hóa đơn.'],
       ...result.cautions.map((c) => ['Lưu ý', c]),
       ...result.errors.map((e) => ['Không đọc được', e.source + ' · ' + e.message])];
